@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Raised the pypdf dependency floor: `pypdf>=7.4.2` on Python 3.10+ and
+  `pypdf>=6.21.4` on Python 3.9 (pypdf 7.x dropped 3.9). Older pypdf
+  releases carry known memory-exhaustion advisories for crafted PDFs.
+  One advisory (GHSA-rvrg-hgq3-7xhv) was still unfixed in 7.4.2 at the
+  time, with the fix slated for pypdf 7.5.0; prefer Python 3.10+ and
+  keep pypdf updated.
+
 ### Fixed
 - Critical-review fixes: NaN/Infinity profile values no longer bypass
   limits; bleed margins are capped at the actual page extent; CropBox is
