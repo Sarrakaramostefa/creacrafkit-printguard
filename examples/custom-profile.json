@@ -1,0 +1,14 @@
+{
+  "name": "a4-activity-book",
+  "description": "Example custom profile: A4 activity book with bleed.",
+  "trim_width_in": 8.27,
+  "trim_height_in": 11.69,
+  "tolerance_in": 0.02,
+  "bleed_in": 0.125,
+  "require_bleed_box": false,
+  "min_image_dpi": 300,
+  "require_embedded_fonts": true,
+  "allow_mixed_page_sizes": false,
+  "max_file_size_mb": 200,
+  "max_pages": 2000
+}

@@ -1,0 +1,60 @@
+# Usage
+
+## Commands
+
+```bash
+printguard check [options] FILE_OR_DIR [FILE_OR_DIR ...]
+printguard profiles [--format text|json]
+printguard --version
+```
+
+`check` accepts PDF files and directories. Directories are scanned for
+PDF files (extension match is case-insensitive; add `--recursive` for
+subfolders — symlinked subdirectories are not followed). The same file
+passed twice is checked once. The report output file must not be one of
+the input files or the profile file; PrintGuard refuses to overwrite
+them. You can also run the tool as `python -m printguard ...`.
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--profile NAME_OR_JSON` | Built-in profile or custom JSON profile file (default `generic`) |
+| `--trim WxH` | Target trim size, e.g. `8.5x11` or `216x279mm` |
+| `--tolerance-in N` | Allowed trim deviation in inches (profile value; built-ins use `0.02`) |
+| `--bleed-in N` | Required bleed beyond trim, in inches |
+| `--min-dpi N` | Minimum effective image DPI (`0` disables) |
+| `--max-file-size-mb N` | Refuse to parse larger files (profile value; built-ins use `200`) |
+| `--max-pages N` | Maximum pages inspected per file (profile value; built-ins use `2000`) |
+| `--recursive` | Scan directories recursively |
+| `--format text\|json\|html` | Report format (default `text`) |
+| `--output FILE` / `-o` | Write report to a file instead of stdout |
+| `--strict-warnings` | Exit `1` on warnings, not only errors |
+| `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Checks passed (warnings allowed unless `--strict-warnings`) |
+| `1` | One or more check errors |
+| `2` | Usage/input error: bad arguments, missing input, invalid profile, unwritable report file |
+
+If some inputs are missing but others were checked, the report is still
+produced and the exit code is `2`.
+
+## CI recipe (GitHub Actions)
+
+```yaml
+- uses: actions/setup-python@v5
+  with: { python-version: "3.12" }
+- run: pip install creacrafkit-printguard
+- run: printguard check --profile interior-bw --strict-warnings books/interior.pdf
+```
+
+## JSON reports
+
+`--format json` emits a versioned document (`schema_version: 1`) with the
+profile used, per-file status, pages, fonts, images, and issues
+(`code`, `severity`, `message`, `page`, `details`). Issue codes are stable
+API; see [checks.md](checks.md).

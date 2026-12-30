@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creacrafkit-printguard"
+version = "0.1.0"
+description = "Local PDF preflight checks for print publishing (trim, bleed, fonts, image DPI)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "CreaCrafKit" }]
+keywords = ["pdf", "preflight", "print", "kdp", "publishing"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Printing",
+]
+# pypdf is pure Python, has no required dependencies, and is BSD-3-Clause
+# licensed (permissive and compatible with this project's MIT license).
+dependencies = ["pypdf>=4.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+printguard = "printguard.cli:main"
+
+[project.urls]
+Homepage = "https://creacrafkit.com"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

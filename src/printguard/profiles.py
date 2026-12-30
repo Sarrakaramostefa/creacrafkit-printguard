@@ -1,0 +1,202 @@
+"""Publishing profiles: built-in presets plus user JSON configuration.
+
+Profiles describe *generic* print expectations (common trim sizes, bleed,
+image resolution). They are not affiliated with, and do not guarantee
+acceptance by, Amazon KDP or any other print provider. Always check the
+current specifications of your chosen provider.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import Any, Optional
+
+
+class ProfileError(ValueError):
+    """Raised for invalid profile configuration (a usage/input error)."""
+
+
+@dataclass
+class Profile:
+    name: str = "generic"
+    description: str = "Generic checks with no fixed trim size."
+    # Target trim size in inches; None means "do not enforce a trim size".
+    trim_width_in: Optional[float] = None
+    trim_height_in: Optional[float] = None
+    # Allowed deviation from the target trim size, in inches.
+    tolerance_in: float = 0.02
+    # Required bleed beyond the trim box on every side, in inches.
+    bleed_in: float = 0.0
+    # If True, a missing BleedBox is an error; otherwise it is a warning
+    # (only raised when bleed_in > 0).
+    require_bleed_box: bool = False
+    # Minimum effective image resolution; None disables the DPI check.
+    min_image_dpi: Optional[float] = 150.0
+    require_embedded_fonts: bool = True
+    allow_mixed_page_sizes: bool = False
+    max_file_size_mb: float = 200.0
+    max_pages: int = 2000
+
+    def validate(self) -> "Profile":
+        if (self.trim_width_in is None) != (self.trim_height_in is None):
+            raise ProfileError(
+                "trim_width_in and trim_height_in must be set together"
+            )
+        # NaN/Infinity must be rejected explicitly: comparisons against
+        # NaN are always False, so a NaN limit would silently disable the
+        # check it was meant to enforce (JSON parsers accept NaN/Infinity
+        # literals even though strict JSON does not).
+        for label, value in (
+            ("trim_width_in", self.trim_width_in),
+            ("trim_height_in", self.trim_height_in),
+            ("tolerance_in", self.tolerance_in),
+            ("bleed_in", self.bleed_in),
+            ("min_image_dpi", self.min_image_dpi),
+            ("max_file_size_mb", self.max_file_size_mb),
+        ):
+            if value is not None and not math.isfinite(value):
+                raise ProfileError(f"{label} must be a finite number")
+        for label, value in (
+            ("trim_width_in", self.trim_width_in),
+            ("trim_height_in", self.trim_height_in),
+            ("min_image_dpi", self.min_image_dpi),
+        ):
+            if value is not None and value <= 0:
+                raise ProfileError(f"{label} must be positive")
+        if self.tolerance_in < 0:
+            raise ProfileError("tolerance_in must not be negative")
+        if self.bleed_in < 0:
+            raise ProfileError("bleed_in must not be negative")
+        if self.max_file_size_mb <= 0:
+            raise ProfileError("max_file_size_mb must be positive")
+        if (not isinstance(self.max_pages, int)
+                or isinstance(self.max_pages, bool)
+                or self.max_pages <= 0):
+            raise ProfileError("max_pages must be a positive integer")
+        return self
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+BUILTIN_PROFILES: dict[str, Profile] = {
+    "generic": Profile(),
+    "interior-bw": Profile(
+        name="interior-bw",
+        description=(
+            "Black-and-white book interior at a common 6 x 9 in trim, "
+            "no bleed. Generic preset, not a provider guarantee."
+        ),
+        trim_width_in=6.0,
+        trim_height_in=9.0,
+        bleed_in=0.0,
+        min_image_dpi=300.0,
+    ),
+    "coloring-book": Profile(
+        name="coloring-book",
+        description=(
+            "Coloring / activity book interior at a common 8.5 x 11 in "
+            "trim with 0.125 in bleed. Generic preset, not a provider "
+            "guarantee."
+        ),
+        trim_width_in=8.5,
+        trim_height_in=11.0,
+        bleed_in=0.125,
+        require_bleed_box=False,
+        min_image_dpi=300.0,
+    ),
+    "cover": Profile(
+        name="cover",
+        description=(
+            "Book cover wrap. No fixed trim is enforced because cover "
+            "width depends on page count and spine width; set the exact "
+            "size with --trim or a custom profile. Requires a BleedBox "
+            "with 0.125 in bleed. Generic preset, not a provider guarantee."
+        ),
+        trim_width_in=None,
+        trim_height_in=None,
+        bleed_in=0.125,
+        require_bleed_box=True,
+        min_image_dpi=300.0,
+    ),
+}
+
+_PROFILE_FIELDS = {f.name for f in fields(Profile)}
+_NUMERIC_FIELDS = {
+    "trim_width_in",
+    "trim_height_in",
+    "tolerance_in",
+    "bleed_in",
+    "min_image_dpi",
+    "max_file_size_mb",
+}
+_BOOL_FIELDS = {
+    "require_bleed_box",
+    "require_embedded_fonts",
+    "allow_mixed_page_sizes",
+}
+
+
+def profile_from_dict(data: Any, source: str = "profile") -> Profile:
+    if not isinstance(data, dict):
+        raise ProfileError(f"{source}: profile must be a JSON object")
+    unknown = sorted(set(data) - _PROFILE_FIELDS)
+    if unknown:
+        raise ProfileError(
+            f"{source}: unknown profile key(s): {', '.join(unknown)}"
+        )
+    cleaned: dict[str, Any] = {}
+    for key, value in data.items():
+        if key in _NUMERIC_FIELDS:
+            if value is not None and not isinstance(value, (int, float)):
+                raise ProfileError(f"{source}: {key} must be a number or null")
+            if isinstance(value, bool):
+                raise ProfileError(f"{source}: {key} must be a number or null")
+            cleaned[key] = None if value is None else float(value)
+        elif key in _BOOL_FIELDS:
+            if not isinstance(value, bool):
+                raise ProfileError(f"{source}: {key} must be true or false")
+            cleaned[key] = value
+        elif key == "max_pages":
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ProfileError(f"{source}: max_pages must be an integer")
+            cleaned[key] = value
+        else:  # name, description
+            if not isinstance(value, str):
+                raise ProfileError(f"{source}: {key} must be a string")
+            cleaned[key] = value
+    return Profile(**cleaned).validate()
+
+
+def load_profile(name_or_path: str) -> Profile:
+    """Load a built-in profile by name, or a custom profile from JSON."""
+    if name_or_path in BUILTIN_PROFILES:
+        # Return a copy so callers may apply CLI overrides safely.
+        return Profile(**BUILTIN_PROFILES[name_or_path].to_dict())
+    path = Path(name_or_path)
+    if path.suffix.lower() == ".json" or path.is_file():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ProfileError(
+                f"cannot read profile file: {path.name} ({exc.strerror or exc})"
+            ) from exc
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ProfileError(
+                f"invalid JSON in profile file {path.name}: {exc.msg} "
+                f"(line {exc.lineno})"
+            ) from exc
+        profile = profile_from_dict(data, source=path.name)
+        if profile.name == "generic":
+            profile.name = path.stem
+        return profile
+    known = ", ".join(sorted(BUILTIN_PROFILES))
+    raise ProfileError(
+        f"unknown profile '{name_or_path}' (built-ins: {known}; "
+        "or pass a path to a JSON profile file)"
+    )

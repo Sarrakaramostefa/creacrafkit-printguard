@@ -1,0 +1,126 @@
+# CreaCrafKit PrintGuard
+
+[العربية](README.ar.md) · English
+
+**Local PDF preflight checks for print publishing** — catch trim-size, bleed,
+font-embedding, and image-resolution problems *before* you upload a book to a
+print provider.
+
+PrintGuard runs entirely on your machine. Your files are never uploaded
+anywhere, and no account or API key is needed.
+
+> ⚠️ PrintGuard is a generic preflight helper. It is not affiliated with
+> Amazon KDP or any other print provider, and a passing report does **not**
+> guarantee that a provider will accept your file. Always check your
+> provider's current specifications.
+
+## What it checks
+
+- **File structure** — non-PDF files, corrupt/truncated PDFs, empty files,
+  password-encrypted PDFs.
+- **Pages** — page count; every page's size in points, inches, and mm;
+  mixed page sizes; match against a target trim size within a configurable
+  tolerance.
+- **Page boxes** — Media/Crop/Trim/Bleed/Art boxes; missing `BleedBox` and
+  insufficient bleed margin beyond the trim box.
+- **Fonts** — fonts declared in page resources, whether each is embedded,
+  and how certain that verdict is (`confirmed` vs `heuristic` vs unknown —
+  never guessed). Fonts used only inside annotations or form fields are
+  not inventoried yet (see [limitations](docs/limitations.md)).
+- **Images** — pixel dimensions and *effective* DPI computed from the actual
+  placement matrix in the content stream; when placement cannot be modelled,
+  DPI is reported as `null`, not fabricated.
+- **Batch mode** — check many files or a whole folder at once.
+- **Reports** — human-readable text, machine-readable JSON, standalone HTML.
+- **CI-friendly exit codes** — `0` pass, `1` check errors, `2` usage/input error.
+
+## Install
+
+Requires Python 3.9+. The only runtime dependency is
+[pypdf](https://pypi.org/project/pypdf/) (pure Python, BSD-3-Clause).
+
+```bash
+git clone https://github.com/Sarrakaramostefa/creacrafkit-printguard.git
+cd creacrafkit-printguard
+pip install .
+```
+
+## Quick start
+
+```bash
+# Generate an original sample PDF and check it
+python examples/make_sample_pdf.py sample.pdf
+printguard check --profile coloring-book sample.pdf
+
+# Check your own files
+printguard check --profile interior-bw my-book-interior.pdf
+printguard check --profile cover --trim 17.5x11.25 my-cover.pdf
+
+# Batch-check a folder, JSON report for CI
+printguard check --profile interior-bw --recursive --format json ./books/
+
+# HTML report you can share with a collaborator
+printguard check --profile coloring-book --format html -o report.html book.pdf
+```
+
+Example output:
+
+```text
+CreaCrafKit PrintGuard 0.1.0 — profile: coloring-book
+Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
+
+[PASS] sample.pdf
+  pages: 3 | page size(s): 8.5 x 11 in | fonts: 0 | images: 3
+  no issues found
+
+Note: generic preflight only; this does not guarantee acceptance by any print provider.
+```
+
+## Profiles
+
+| Profile | Trim | Bleed | Min image DPI | Notes |
+|---|---|---|---|---|
+| `generic` | — | — | 150 | No fixed size; structure, fonts, mixed sizes |
+| `interior-bw` | 6 × 9 in | 0 | 300 | Common B&W book interior |
+| `coloring-book` | 8.5 × 11 in | 0.125 in | 300 | Activity/coloring interior |
+| `cover` | set with `--trim` | 0.125 in (required) | 300 | Cover width depends on spine; no fixed trim |
+
+These are generic presets using common sizes — not any provider's official
+specification. Use a custom JSON profile for your exact requirements
+(see [`examples/custom-profile.json`](examples/custom-profile.json) and
+[`docs/profiles.md`](docs/profiles.md)):
+
+```bash
+printguard check --profile examples/custom-profile.json book.pdf
+printguard profiles   # list built-in profiles
+```
+
+Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
+`--bleed-in`, `--min-dpi`, `--max-file-size-mb`, `--max-pages`,
+`--strict-warnings`.
+
+Encrypted PDF? Pass the password through an environment variable (never as a
+CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.
+
+## Documentation
+
+- [Usage](docs/usage.md) — commands, options, exit codes, CI recipes
+- [Checks reference](docs/checks.md) — every issue code and severity
+- [Profiles](docs/profiles.md) — built-ins and custom JSON schema
+- [Limitations](docs/limitations.md) — what PrintGuard cannot honestly determine
+
+## Development
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+python -m pytest -q          # or: python -m unittest discover -s tests
+```
+
+Test PDFs are generated programmatically — the repository contains no binary
+fixtures and no third-party book files. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE) © CreaCrafKit. The sole runtime dependency, pypdf, is
+BSD-3-Clause licensed.
