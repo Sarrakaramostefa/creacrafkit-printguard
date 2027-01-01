@@ -39,11 +39,18 @@ class Profile:
     allow_mixed_page_sizes: bool = False
     max_file_size_mb: float = 200.0
     max_pages: int = 2000
-    # Provider rules (v0.2.0): None, "kdp-interior" or "kdp-cover".
+    # Provider rules (v0.2.0; hardcover/IngramSpark v0.8.0): None,
+    # "kdp-interior", "kdp-cover", "kdp-hardcover",
+    # "kdp-hardcover-cover", "ingramspark" or "ingramspark-cover".
     provider: Optional[str] = None
     source_url: Optional[str] = None
     source_checked: Optional[str] = None
     min_pages: Optional[int] = None
+    # Provider maximum page count (v0.8.0), distinct from max_pages
+    # above, which caps how many pages are inspected. None means no
+    # single verified provider maximum is encoded (e.g. IngramSpark,
+    # whose maximum depends on paper/binding).
+    provider_max_pages: Optional[int] = None
     require_even_pages: bool = False
     # Cover checks: interior page count, paper, spine text intent.
     page_count: Optional[int] = None
@@ -138,9 +145,16 @@ class Profile:
                 or isinstance(self.max_pages, bool)
                 or self.max_pages <= 0):
             raise ProfileError("max_pages must be a positive integer")
-        if self.provider not in (None, "kdp-interior", "kdp-cover"):
-            raise ProfileError("provider must be null, 'kdp-interior' or 'kdp-cover'")
+        if self.provider not in (None, "kdp-interior", "kdp-cover",
+                                 "kdp-hardcover", "kdp-hardcover-cover",
+                                 "ingramspark", "ingramspark-cover"):
+            raise ProfileError(
+                "provider must be null, 'kdp-interior', 'kdp-cover', "
+                "'kdp-hardcover', 'kdp-hardcover-cover', "
+                "'ingramspark' or 'ingramspark-cover'")
         for label, value in (("min_pages", self.min_pages),
+                             ("provider_max_pages",
+                              self.provider_max_pages),
                              ("page_count", self.page_count)):
             if value is not None and (not isinstance(value, int)
                                       or isinstance(value, bool) or value <= 0):
@@ -263,6 +277,111 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         source_checked="2027-01-01",
         color_check=True,
     ),
+    "kdp-hardcover": Profile(
+        name="kdp-hardcover",
+        description=(
+            "Amazon KDP case-laminate hardcover interior with bleed "
+            "(0.125 in on top, bottom and outside edges), 75-550 "
+            "pages, even page count, gutter by page count, "
+            "content-geometry check. Five trim sizes exist; the "
+            "exact list was not in the official page text retrieved "
+            "2027-01-01, so set trim with --trim and confirm in KDP. "
+            "Rules verified 2027-01-01 against KDP help; not a "
+            "guarantee of acceptance."
+        ),
+        bleed_in=0.125,
+        min_image_dpi=300.0,
+        provider="kdp-hardcover",
+        source_url="https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B",
+        source_checked="2027-01-01",
+        min_pages=75,
+        provider_max_pages=550,
+        require_even_pages=True,
+        content_geometry=True,
+        crop_mark_check=True,
+        blank_page_check=True,
+        white_border_check=True,
+        color_check=True,
+    ),
+    "kdp-hardcover-cover": Profile(
+        name="kdp-hardcover-cover",
+        description=(
+            "Amazon KDP case-laminate hardcover cover, verified "
+            "subset only: single PDF page, 300 DPI images, embedded "
+            "fonts, color inventory. KDP publishes no hardcover "
+            "spine factor or total-size formula on its help pages "
+            "(checked 2027-01-01) -- exact dimensions, wrap "
+            "(images 0.51 in past the front-cover edge), hinge "
+            "(0.4 in) and barcode placement come from KDP's cover "
+            "calculator/template generator and are NOT verified "
+            "here. Not a guarantee of acceptance."
+        ),
+        bleed_in=0.0,
+        min_image_dpi=300.0,
+        provider="kdp-hardcover-cover",
+        source_url="https://kdp.amazon.com/help?topicId=GDTKFJPNQCBTMRV6",
+        source_checked="2027-01-01",
+        max_file_size_mb=650.0,
+        color_check=True,
+    ),
+    "ingramspark": Profile(
+        name="ingramspark",
+        description=(
+            "IngramSpark color interior with bleed (0.125 in past "
+            "trim except the bind/spine side), recommended 0.5 in "
+            "margins on all sides, minimum 18 pages, even page "
+            "count, final page blank, embedded fonts, no crop/"
+            "printer marks, CMYK expectation (spot colors convert "
+            "to CMYK). Maximum pages depend on paper/binding and "
+            "are not encoded. Rules verified 2027-01-01 against "
+            "IngramSpark help; not a guarantee of acceptance. "
+            "Set trim with --trim."
+        ),
+        bleed_in=0.125,
+        min_image_dpi=300.0,
+        provider="ingramspark",
+        source_url=("https://help.ingramspark.com/hc/en-us/articles/"
+                    "35306907207821-Interior-File-Creation"),
+        source_checked="2027-01-01",
+        min_pages=18,
+        require_even_pages=True,
+        content_geometry=True,
+        safe_margin_in=0.5,
+        gutter_margin_in=0.5,
+        crop_mark_check=True,
+        white_border_check=True,
+        color_check=True,
+        # IngramSpark publishes no 7 pt / 0.75 pt minimums on the
+        # pages checked; do not present KDP thresholds as its rules.
+        min_font_pt=None,
+        min_line_pt=None,
+    ),
+    "ingramspark-cover": Profile(
+        name="ingramspark-cover",
+        description=(
+            "IngramSpark paperback cover spread, verified subset: "
+            "single PDF page, 0.125 in bleed on all four sides, "
+            "CMYK, 300 ppi, spine text only at 48+ pages "
+            "(--page-count --spine-text). Exact spread/spine "
+            "dimensions come from IngramSpark's cover template "
+            "generator -- no spine formula is published on its "
+            "help pages (checked 2027-01-01), so size is NOT "
+            "verified here; barcode presence/placement is not "
+            "detected. Hardcover covers need a 0.625 in wrap "
+            "instead of 0.125 in bleed. Not a guarantee of "
+            "acceptance."
+        ),
+        bleed_in=0.125,
+        require_bleed_box=False,
+        min_image_dpi=300.0,
+        provider="ingramspark-cover",
+        source_url=("https://help.ingramspark.com/hc/en-us/articles/"
+                    "35306346735245-Cover-File-Creation"),
+        source_checked="2027-01-01",
+        color_check=True,
+        min_font_pt=None,
+        min_line_pt=None,
+    ),
     "cover": Profile(
         name="cover",
         description=(
@@ -333,7 +452,8 @@ def profile_from_dict(data: Any, source: str = "profile") -> Profile:
                 raise ProfileError(
                     f"{source}: {key} must be a positive integer")
             cleaned[key] = value
-        elif key in ("max_pages", "min_pages", "page_count"):
+        elif key in ("max_pages", "min_pages", "provider_max_pages",
+                     "page_count"):
             if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
                 raise ProfileError(f"{source}: {key} must be an integer or null")
             cleaned[key] = value

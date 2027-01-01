@@ -6,6 +6,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+### Added
+- KDP hardcover and IngramSpark profiles, verified subset only.
+  New profiles `kdp-hardcover`, `kdp-hardcover-cover`,
+  `ingramspark`, `ingramspark-cover`; new profile key
+  `provider_max_pages` (provider page maximum, distinct from the
+  `max_pages` inspection cap); `spine --binding
+  paperback|hardcover|ingramspark` (non-paperback exits 2 with an
+  explanation instead of computing from an invented factor).
+  - KDP basis verified 2027-01-01 (Hardcover GAVW3FZZAKA2KY3B;
+    Set Trim Size, Bleed, and Margins GVBQ3CMEQW3W2VL6; Create a
+    Hardcover Cover GDTKFJPNQCBTMRV6): case laminate, five trim
+    sizes, 75-550 pages, same interior bleed/margin/gutter rules;
+    cover single PDF, images extend 0.51 in past the front-cover
+    edge (wrap), text/images 0.635 in from the book edge, 0.4 in
+    hinge, own barcode 2 x 1.2 in at 300 DPI, recommended file
+    size <= 40 MB (over 650 MB won't convert), flatten/embed/
+    remove crop marks, minimum 300 DPI. The exact five trim sizes,
+    a hardcover spine factor and a total cover-size formula were
+    not in the official page text retrieved that day, so none is
+    encoded: set `--trim`, get exact cover dimensions from KDP's
+    cover calculator/template generator (`cover_size_not_verified`
+    info), and hardcover spine-text eligibility is reported
+    unverified rather than assuming the paperback 79-page rule.
+  - IngramSpark basis verified 2027-01-01 (Interior File
+    Creation 35306907207821; Cover File Creation 35306346735245;
+    Available Trim Sizes 5341425168013; File Problems
+    6443532453901): interior separate/single-page, no crop/
+    registration/printer marks, fonts embedded, final page blank
+    (`ingramspark_final_page_not_blank`), margins recommended
+    >= 0.5 in on all sides (geometry basis `ingramspark`), bleed
+    0.125 in past trim except the bind side, minimum 18 pages,
+    page count divisible by two, color spot colors convert to
+    CMYK (RGB warns, basis `ingramspark`), PDF/X-1a:2001
+    recommended (not validated); cover full spread, CMYK,
+    300 ppi, bleed 0.125 in on all four sides (hardcover wrap
+    0.625 in), type safety 0.25 in, barcode mandatory (presence
+    not detected), paperback spine text only at 48+ pages
+    (`ingramspark_spine_text_not_allowed`). Maximum page count
+    depends on paper/binding (840-1200 in the listed options) and
+    no spine formula is published, so neither is encoded; exact
+    cover dimensions come from IngramSpark's template generator.
+    IngramSpark's 240% CMYK guidance is documented, not measured.
+    Its profiles disable the KDP 7 pt / 0.75 pt thresholds.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

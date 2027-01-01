@@ -19,6 +19,12 @@ PrintGuard is an early MVP. Direction, in rough priority order:
   `kdp-paperback-rtl` for Hebrew/Yiddish/Japanese; Arabic is
   eBook only on KDP). Follow-ups: mixed-direction books, RTL
   cover wraparound mirroring.
+- ~~KDP hardcover + IngramSpark profiles~~ shipped in v0.8.0
+  (verified subset; exact cover size/spine not computed because no
+  spine formula is published on official help pages). Follow-ups:
+  hardcover trim list / spine factors if providers publish them,
+  barcode-area detection, total ink coverage for IngramSpark's
+  240% CMYK guidance.
 - PDF/X and PDF/A identification (reporting only, no conversion).
 - ~~Spine-width helper~~ shipped in v0.2.0 with KDP profiles.
 

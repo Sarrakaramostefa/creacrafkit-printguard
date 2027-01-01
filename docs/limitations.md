@@ -54,6 +54,19 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   - Because of this, margin findings are warnings; only text crossing
     the trim edge is an error. Barcode area and image sharpness beyond
     DPI are still not checked.
+- **Hardcover / IngramSpark cover size** (v0.8.0) is not verified:
+  neither KDP (hardcover) nor IngramSpark publishes a spine factor
+  or exact cover-size formula on the official help pages checked
+  2027-01-01, so PrintGuard checks only the verified subset
+  (single page, bleed/wrap guidance as information, DPI, fonts,
+  color, spine-text page minimum where published) and says so
+  (`cover_size_not_verified`). Exact dimensions must come from the
+  provider's cover calculator/template generator. Likewise the
+  exact list of KDP's five hardcover trim sizes was not in the
+  retrieved official text and is not encoded; IngramSpark's
+  maximum page count (paper/binding-dependent), 240% CMYK ink
+  guidance (no ink-coverage summing), barcode presence/placement,
+  and PDF/X-1a conformance are not checked.
 - **Provider acceptance** is never guaranteed. Providers change specs and
   run their own validators; treat PrintGuard as an early-warning tool.
 - **Parsing** relies on pypdf with `strict=False`; a file pypdf can open may

@@ -5,6 +5,7 @@
 ```bash
 printguard check [options] FILE_OR_DIR [FILE_OR_DIR ...]
 printguard profiles [--format text|json]
+printguard spine --pages N [--paper NAME] [--trim WxH] [--binding paperback|hardcover|ingramspark]
 printguard --version
 ```
 
@@ -30,13 +31,16 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--format text\|json\|html` | Report format (default `text`) |
 | `--output FILE` / `-o` | Write report to a file instead of stdout |
 | `--strict-warnings` | Exit `1` on warnings, not only errors |
-| `--content-geometry` / `--no-content-geometry` | Measure content vs trim/safe/gutter (default on for `kdp-paperback`) |
+| `--content-geometry` / `--no-content-geometry` | Measure content vs trim/safe/gutter (default on for `kdp-paperback`, `kdp-hardcover`, `ingramspark`) |
 | `--crop-marks` / `--no-crop-marks` | Detect crop/trim marks and the trim + 0.5 in export pattern (default on for `kdp-paperback`, `coloring-book`) |
 | `--blank-pages` / `--no-blank-pages` | Blank pages and consecutive runs, KDP limits 4/10 (default on as above) |
 | `--white-border` / `--no-white-border` | Uniform white frame short of the bleed edges (bleed profiles; default on as above) |
 | `--single-sided` / `--no-single-sided` | Alternating art/blank coloring pattern, heuristic (opt-in) |
 | `--single-sided-start PAGE` | First art page of the single-sided pattern (skip front matter) |
-| `--color-check` / `--no-color-check` | Color-space inventory, transparency/overprint, small-text/thin-line warnings (default on for `kdp-paperback`, `kdp-cover`, `coloring-book`) |
+| `--color-check` / `--no-color-check` | Color-space inventory, transparency/overprint, small-text/thin-line warnings (default on for `kdp-paperback`, `kdp-cover`, `kdp-hardcover(-cover)`, `ingramspark(-cover)`, `coloring-book`) |
+| `--page-count N` | Interior page count for cover checks (KDP paperback spine, IngramSpark spine text) |
+| `--spine-text` | Cover has spine text (KDP paperback ≥79 pp; IngramSpark paperback ≥48 pp; KDP hardcover unverified) |
+| `--paper NAME` | KDP paperback paper factor: white, cream, groundwood, standard-color, premium-color |
 | `--min-font-pt PT` | Small-text threshold (default 7; `0` disables; setting it enables the color check) |
 | `--min-line-pt PT` | Thin-line threshold (default 0.75; `0` disables; setting it enables the color check) |
 | `--rtl` / `--no-rtl` | RTL pagination: odd pages left-hand, gutter right (default on for `kdp-paperback-rtl`; Arabic detection always runs) |

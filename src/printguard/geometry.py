@@ -754,6 +754,10 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
         "kdp": "KDP margin/bleed rules verified %s (%s); text must stay "
                "within the margins and may not bleed."
                % (source_checked, source_url),
+        "ingramspark": "IngramSpark recommended margins verified %s "
+                       "(%s): minimum 0.5 in from final trim on all "
+                       "sides; bleed 0.125 in except the bind side."
+                       % (source_checked, source_url),
         "heuristic": "Heuristic safe/gutter margins (not a provider "
                      "rule): %.3f in outside/top/bottom, %.3f in gutter."
                      % (safe_margin_in, gutter_margin_in),
@@ -770,8 +774,11 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
         "outside_side": outside_side,
         "rule_basis": rule_basis,
         "basis_note": basis_note,
-        "source_url": source_url if rule_basis == "kdp" else None,
-        "source_checked": source_checked if rule_basis == "kdp" else None,
+        "source_url": source_url if rule_basis in ("kdp",
+                                                   "ingramspark")
+        else None,
+        "source_checked": source_checked if rule_basis in (
+            "kdp", "ingramspark") else None,
         "safe_margin_mm": to_mm(safe_pt),
         "gutter_margin_mm": to_mm(gutter_pt),
         "bleed_mm": to_mm(bleed_pt),
@@ -837,7 +844,10 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
             % (nearest["distance_mm"], gutter_side,
                nearest["required_mm"],
                " (KDP rule; measurement approximate.)"
-               if rule_basis == "kdp" else " (heuristic margin.)"),
+               if rule_basis == "kdp" else
+               " (IngramSpark recommended margin; measurement "
+               "approximate.)" if rule_basis == "ingramspark"
+               else " (heuristic margin.)"),
             {**common, "count": len(violations["gutter"]),
              "nearest_mm": nearest["distance_mm"],
              "required_mm": nearest["required_mm"],
@@ -853,7 +863,10 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
             % (nearest["distance_mm"], nearest["edge"],
                nearest["required_mm"],
                " (KDP rule; measurement approximate.)"
-               if rule_basis == "kdp" else " (heuristic margin.)"),
+               if rule_basis == "kdp" else
+               " (IngramSpark recommended margin; measurement "
+               "approximate.)" if rule_basis == "ingramspark"
+               else " (heuristic margin.)"),
             {**common, "count": len(violations["too_close"]),
              "nearest_mm": nearest["distance_mm"],
              "required_mm": nearest["required_mm"],

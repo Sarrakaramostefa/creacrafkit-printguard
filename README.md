@@ -105,7 +105,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.7.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.8.0 — profile: coloring-book
 Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
 [WARN] sample.pdf
@@ -127,17 +127,27 @@ Note: generic preflight only; this does not guarantee acceptance by any print pr
 | `kdp-paperback` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP interior: min 24 pp, even count, gutter by page count, content geometry on |
 | `kdp-paperback-rtl` | set with `--trim` | 0.125 in (3 edges) | 300 | As `kdp-paperback`, RTL pagination (gutter reversed). KDP RTL paperback: Hebrew/Yiddish/Japanese only — **not** Arabic (eBook only) |
 | `kdp-cover` | `--trim` + `--page-count` | 0.125 in | 300 | KDP wraparound cover + spine verification |
+| `kdp-hardcover` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP hardcover interior: 75–550 pp, even count, gutter by page count, geometry on |
+| `kdp-hardcover-cover` | — | wrap (see notes) | 300 | Verified subset only: single page, fonts/DPI/color; exact size/spine NOT verified (no published formula) |
+| `ingramspark` | set with `--trim` | 0.125 in (3 edges) | 300 | IngramSpark color interior: min 18 pp, even count, 0.5 in recommended margins, final page blank, CMYK expectation |
+| `ingramspark-cover` | — | 0.125 in (4 sides) | 300 | Paperback cover spread subset: single page, CMYK, spine text ≥48 pp; exact size/spine NOT verified (template generator) |
 
-Generic presets use common sizes. The `kdp-*` profiles encode Amazon
-KDP paperback rules verified 2027-01-01 against KDP's official help
-(source and date are reported in every KDP finding); KDP changes its
-specifications, so confirm in Print Previewer — no profile guarantees
-acceptance.
+Generic presets use common sizes. The `kdp-*` and `ingramspark*`
+profiles encode provider rules verified 2027-01-01 against official
+help pages (source and date are reported in findings). Neither KDP
+(hardcover) nor IngramSpark publishes a spine factor / exact cover
+formula on those pages, so cover size for `kdp-hardcover-cover` and
+`ingramspark-cover` is explicitly not verified — use the provider's
+template generator. Providers change specifications; no profile
+guarantees acceptance.
 
 ```bash
 printguard check book.pdf --profile kdp-paperback --trim 8.5x11
 printguard check cover.pdf --profile kdp-cover --trim 8.5x11 --page-count 100 --paper white --spine-text
 printguard spine --pages 300 --paper cream --trim 6x9
+printguard check book.pdf --profile kdp-hardcover --trim 6x9
+printguard check book.pdf --profile ingramspark --trim 6x9
+printguard check cover.pdf --profile ingramspark-cover --page-count 100 --spine-text
 ``` Use a custom JSON profile for your exact requirements
 (see [`examples/custom-profile.json`](examples/custom-profile.json) and
 [`docs/profiles.md`](docs/profiles.md)):

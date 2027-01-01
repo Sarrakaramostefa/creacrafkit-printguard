@@ -10,6 +10,10 @@ A profile is a set of generic print expectations. Built-ins:
 | `kdp-paperback` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
 | `kdp-paperback-rtl` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
 | `kdp-cover` | `--trim` + `--page-count` | 0.125 | warning if missing | 300 | required |
+| `kdp-hardcover` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
+| `kdp-hardcover-cover` | — | wrap, not modelled | — | 300 | required |
+| `ingramspark` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
+| `ingramspark-cover` | — | 0.125 (4 sides) | warning if missing | 300 | required |
 | `cover` | — (use `--trim`) | 0.125 | error if missing | 300 | required |
 
 These presets use common sizes for convenience. They are **not** Amazon KDP's
@@ -100,6 +104,72 @@ keys; `--color-check` / `--no-color-check`, `--min-font-pt PT` and
 defaults are KDP's verified minimums (2027-01-01); on non-KDP
 profiles, or when changed, findings are labelled heuristic. See
 [checks.md](checks.md#color-check-v060).
+
+## KDP hardcover + IngramSpark (v0.8.0)
+
+Verified 2027-01-01 against official help; source/date in findings.
+
+**`kdp-hardcover`** — case-laminate interior, 75–550 pages
+(`too_few_pages` / `too_many_pages_provider`), even count, bleed
+0.125 in on top/bottom/outside (page = trim +0.125 × +0.25 in),
+outside margin 0.375 in with bleed, gutter table as paperback,
+content geometry/crop/blank/white-border/color checks on. KDP says
+five trim sizes exist; the exact list was not in the official page
+text retrieved 2027-01-01, so no trim list is encoded — set
+`--trim` and confirm in KDP. Sources: Hardcover
+(<https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B>),
+Set Trim Size, Bleed, and Margins
+(<https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6>).
+
+**`kdp-hardcover-cover`** — verified subset only: single PDF page
+(`cover_not_single_page`), embedded fonts, 300 DPI, color
+inventory, file-size cap 650 MB with a warning above KDP's
+recommended 40 MB. KDP publishes no hardcover spine factor or
+total-size formula on its help pages, so exact size is **not**
+verified (`cover_size_not_verified` info): images extend 0.51 in
+past the front-cover edge (wrap), text/images 0.635 in from the
+book edge, 0.4 in hinge free of text/barcode, own barcode
+2 × 1.2 in at 300 DPI or KDP places one. Use KDP's cover
+calculator/template generator. Hardcover spine-text eligibility is
+reported unverified (the paperback 79-page rule is not assumed).
+Source: Create a Hardcover Cover
+(<https://kdp.amazon.com/help?topicId=GDTKFJPNQCBTMRV6>).
+
+**`ingramspark`** — color interior: bleed 0.125 in past trim
+except the bind/spine side, recommended margins ≥0.5 in on all
+sides (geometry basis `ingramspark`), minimum 18 pages, even page
+count (must be divisible by two), final page blank
+(`ingramspark_final_page_not_blank` warning), fonts embedded, no
+crop/registration/printer marks, CMYK expectation (RGB/spot warn
+with IngramSpark basis; B&W books: grayscale, no spot/ICC).
+Maximum pages depend on paper/binding (840–1200 across listed
+options) and are not encoded. PDF/X-1a:2001 is recommended by
+IngramSpark; PrintGuard does not validate PDF/X, and the 240%
+CMYK guidance is documented, not measured. KDP's 7 pt / 0.75 pt
+thresholds are disabled here (not IngramSpark rules). Sources:
+Interior File Creation
+(<https://help.ingramspark.com/hc/en-us/articles/35306907207821-Interior-File-Creation>),
+Available Trim Sizes
+(<https://help.ingramspark.com/hc/en-us/articles/5341425168013-Available-Trim-Sizes-Bindings-for-Covers-Interior-Papers-for-Print-Books>).
+
+**`ingramspark-cover`** — paperback cover spread subset: single
+page, bleed 0.125 in on all four sides (hardcover files need a
+0.625 in wrap instead — not this profile), CMYK, 300 ppi, spine
+text only at 48+ pages (`--page-count --spine-text`,
+`ingramspark_spine_text_not_allowed`). Exact spread/spine size is
+**not** verified (no published spine formula; use IngramSpark's
+cover template generator); barcode presence/placement (mandatory,
+100% black on white, leave 1.75 × 1 in) is not detected. Source:
+Cover File Creation
+(<https://help.ingramspark.com/hc/en-us/articles/35306346735245-Cover-File-Creation>).
+
+`provider_max_pages` (integer or `null`) is a profile key: the
+provider's page maximum, distinct from `max_pages` (inspection
+cap). `provider` accepts `kdp-interior`, `kdp-cover`,
+`kdp-hardcover`, `kdp-hardcover-cover`, `ingramspark`,
+`ingramspark-cover` or `null`. `printguard spine --binding
+hardcover|ingramspark` exits 2 explaining that no verified spine
+factor is published, rather than computing from an invented one.
 
 ## Arabic / RTL (v0.7.0)
 

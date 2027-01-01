@@ -27,6 +27,16 @@ bleed on, which adds about 0.25 in on every side) is a heuristic
 labelled as such, never a provider rule. Single-sided coloring
 (alternating art page / blank verso so markers do not bleed through)
 is a production recommendation, not a KDP rule, and is opt-in.
+
+IngramSpark (verified 2027-01-01, Interior File Creation,
+https://help.ingramspark.com/hc/en-us/articles/35306907207821-Interior-File-Creation):
+no crop, registration or printer marks; bleed 0.125 in past trim
+except the bind side. Its blank-page guidance is only that the final
+page should be blank -- the KDP 4/10 consecutive-blank limits are
+not IngramSpark rules and are not applied as such. KDP hardcover:
+crop-mark prohibition follows the paperback-and-hardcover fixing
+page above; blank limits are manuscript guidance applied as a
+warning (not separately verified for hardcover).
 """
 
 from __future__ import annotations
@@ -296,6 +306,11 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
     measured (e.g. missing MediaBox).
     """
     is_kdp = provider == "kdp-interior"
+    is_kdp_hardcover = provider == "kdp-hardcover"
+    is_ingram = provider == "ingramspark"
+    # Crop marks are prohibited by all three interior providers;
+    # blank-run limits are a verified KDP paperback rule only.
+    crop_prohibited = is_kdp or is_kdp_hardcover or is_ingram
     issues: list = []
     measured = [(i + 1, d) for i, d in enumerate(details) if d is not None]
     blank_pages = [n for n, d in measured if d["blank"] is True]
@@ -308,7 +323,9 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
         "blank_page_check": blank_check,
         "white_border_check": white_check,
         "single_sided": single_sided,
-        "source_url": KDP_MANUSCRIPT_SOURCE_URL,
+        "source_url": ("https://help.ingramspark.com/hc/en-us/"
+                       "articles/35306907207821-Interior-File-Creation"
+                       if is_ingram else KDP_MANUSCRIPT_SOURCE_URL),
         "source_checked": SOURCE_CHECKED,
         "blank_pages": blank_pages if blank_check else [],
         "blank_runs": runs,
@@ -318,6 +335,7 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
             "beginning_or_middle": MAX_BLANK_BEGINNING_OR_MIDDLE,
             "end": MAX_BLANK_END,
             "basis": "kdp_rule_verified" if is_kdp else
+            "kdp_rule_not_applied_to_ingramspark" if is_ingram else
             "kdp_rule_applied_as_warning",
         },
         "unmeasured_pages": unmeasured,
@@ -330,26 +348,37 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
         if detected:
             strong = any(len(d["crop_marks"]["corners"]) >= 3
                          for _n, d in detected)
-            severity = "error" if (is_kdp and strong) else "warning"
+            severity = ("error" if (crop_prohibited and strong)
+                        else "warning")
+            crop_source = (
+                "https://help.ingramspark.com/hc/en-us/articles/"
+                "35306907207821-Interior-File-Creation" if is_ingram
+                else KDP_MANUSCRIPT_SOURCE_URL)
+            crop_rule = (
+                "IngramSpark files must not include crop, "
+                "registration or printer marks" if is_ingram else
+                "KDP files should not contain crop marks, trim "
+                "marks or printer's marks")
             issues.append((
                 "crop_marks_detected", severity,
                 "Probable crop/trim marks (thin line segments outside "
-                "the trim at page corners) on %d page(s): %s. KDP "
-                "files should not contain crop marks, trim marks or "
-                "printer's marks (verified %s, %s); disable printer's "
-                "marks and re-export at trim + bleed size."
+                "the trim at page corners) on %d page(s): %s. %s "
+                "(verified %s, %s); disable printer's marks and "
+                "re-export at trim + bleed size."
                 % (len(detected),
                    ", ".join(str(n) for n, _d in detected[:20]),
-                   SOURCE_CHECKED, KDP_MANUSCRIPT_SOURCE_URL),
+                   crop_rule, SOURCE_CHECKED, crop_source),
                 detected[0][0],
                 {"pages": [n for n, _d in detected],
                  "corners_by_page": {
                      str(n): d["crop_marks"]["corners"]
                      for n, d in detected},
-                 "rule_basis": "kdp_rule_verified" if is_kdp else
+                 "rule_basis": "ingramspark_rule_verified"
+                 if is_ingram else "kdp_rule_verified"
+                 if crop_prohibited else
                  "kdp_rule_applied_as_warning",
                  "detection": "heuristic_segment_geometry",
-                 "source_url": KDP_MANUSCRIPT_SOURCE_URL,
+                 "source_url": crop_source,
                  "source_checked": SOURCE_CHECKED}))
         summary["crop_mark_dimension_pages"] = [
             d["page"] for d in dimension_pages]
@@ -362,8 +391,9 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
                 "'crop marks + bleed' export (about 0.25 in added on "
                 "every side, e.g. Canva PDF Print with crop marks and "
                 "bleed). Heuristic, not a provider rule: re-export "
-                "without crop marks at trim + bleed size (KDP "
-                "interior: trim + 0.125 in width, + 0.25 in height)."
+                "without crop marks at trim + bleed size (3-edge "
+                "interior bleed: trim + 0.125 in width, + 0.25 in "
+                "height)."
                 % (first["width_in"], first["height_in"],
                    len(dimension_pages),
                    ", ".join(str(d["page"])
@@ -385,19 +415,27 @@ def finalize(details: list, page_count: int, *, provider: Optional[str],
                 "with a near-uniform white frame on %d page(s): %s. "
                 "If the art is meant to reach the page edge, extend "
                 "it 0.125 in past the trim line or a white border "
-                "will show after trimming (KDP bleed rule verified "
+                "will show after trimming (%s bleed rule verified "
                 "%s, %s). Ignore if the white frame is intentional "
                 "design."
                 % (len(suspected),
                    ", ".join(str(n) for n, _d in suspected[:20]),
-                   SOURCE_CHECKED, KDP_BLEED_SOURCE_URL),
+                   "IngramSpark" if is_ingram else "KDP",
+                   SOURCE_CHECKED,
+                   "https://help.ingramspark.com/hc/en-us/articles/"
+                   "35306907207821-Interior-File-Creation"
+                   if is_ingram else KDP_BLEED_SOURCE_URL),
                 suspected[0][0],
                 {"pages": [n for n, _d in suspected],
                  "gap_to_bleed_edge_mm_by_page": {
                      str(n): d["white_border"]["gap_to_bleed_edge_mm"]
                      for n, d in suspected},
-                 "rule_basis": "kdp_bleed_rule_heuristic_detection",
-                 "source_url": KDP_BLEED_SOURCE_URL,
+                 "rule_basis": "ingramspark_bleed_rule_heuristic_"
+                 "detection" if is_ingram
+                 else "kdp_bleed_rule_heuristic_detection",
+                 "source_url": "https://help.ingramspark.com/hc/"
+                 "en-us/articles/35306907207821-Interior-File-"
+                 "Creation" if is_ingram else KDP_BLEED_SOURCE_URL,
                  "source_checked": SOURCE_CHECKED}))
 
     if blank_check:

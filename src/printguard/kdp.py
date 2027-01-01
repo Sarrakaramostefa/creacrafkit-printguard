@@ -1,4 +1,4 @@
-"""Amazon KDP paperback rules, documented with source and check date.
+"""Amazon KDP paperback and hardcover rules, documented with source and check date.
 
 Rules encoded here were verified against KDP's official help pages on
 2027-01-01. KDP changes its specifications from time to time; this module
@@ -72,6 +72,40 @@ See rtl_checks.py; kdp-paperback-rtl is therefore a Hebrew/Yiddish/
 Japanese profile, not an Arabic paperback route.
 Paper thickness factors (inches per page) are the values KDP publishes in
 its paperback cover / submission guidance, cross-checked 2027-01-01.
+
+Hardcover rules verified 2027-01-01:
+- Hardcover (https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B):
+  case laminate only (no dust jacket); five available trim sizes;
+  minimum and maximum page count 75-550 pages; same print options as
+  paperback otherwise; if a manuscript fits both formats' trim/page
+  requirements the same interior measurements can be uploaded for
+  both; cover requirements/measurements differ from paperback;
+  hardcover RTL publishing for Hebrew and Yiddish isn't currently
+  available; hardcover isn't available for Amazon.co.jp or Expanded
+  Distribution. The exact list of the five trim sizes was not present
+  in the official page text retrieved that day, so PrintGuard does
+  not encode a trim list -- set --trim and confirm in KDP.
+- Set Trim Size, Bleed, and Margins (GVBQ3CMEQW3W2VL6, above): bleed
+  0.125 in on top/bottom/outside, page = trim + 0.125 in width and
+  + 0.25 in height; outside margins 0.25 in without bleed / 0.375 in
+  with bleed; gutter table by page count (same table; hardcover's
+  75-550 range falls inside it). No separate hardcover gutter table
+  was published on the pages checked.
+- Create a Hardcover Cover
+  (https://kdp.amazon.com/help?topicId=GDTKFJPNQCBTMRV6): single PDF
+  with back, spine and front as one image; cover sized with wrap;
+  images extend 0.51 in past the edge of the front cover (wrap glued
+  inside); text/images 0.635 in from the edge of the book; 0.4 in
+  spine hinge with no text/barcode; own barcode 300 DPI, 2 x 1.2 in,
+  at least 0.76 in from the bottom and 0.25 in from the spine hinge
+  (otherwise KDP places one in a 2 x 1.2 in white box lower-right of
+  the back cover); file size recommended <= 40 MB, files larger than
+  650 MB won't convert; flatten transparencies, embed fonts, remove
+  crop marks/color bars/template text, minimum 300 DPI, remove file
+  security. Exact cover dimensions come from KDP's cover calculator
+  and template generator -- no hardcover spine factor or total-size
+  formula is published on that page, so PrintGuard does not compute
+  a hardcover cover size or spine width.
 """
 
 from __future__ import annotations
@@ -104,6 +138,20 @@ BLEED_IN = 0.125
 MIN_FONT_PT = 7.0
 MIN_LINE_PT = 0.75
 MIN_PAGES = 24
+# Hardcover (verified 2027-01-01, see module docstring).
+HARDCOVER_MIN_PAGES = 75
+HARDCOVER_MAX_PAGES = 550
+HARDCOVER_TRIM_SIZE_COUNT = 5
+HARDCOVER_WRAP_IN = 0.51
+HARDCOVER_TEXT_FROM_EDGE_IN = 0.635
+HARDCOVER_HINGE_IN = 0.4
+HARDCOVER_BARCODE_IN = (2.0, 1.2)
+HARDCOVER_RECOMMENDED_MAX_FILE_MB = 40
+HARDCOVER_MAX_FILE_MB = 650
+KDP_HARDCOVER_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B")
+KDP_HARDCOVER_COVER_SOURCE_URL = (
+    "https://kdp.amazon.com/help?topicId=GDTKFJPNQCBTMRV6")
 SPINE_TEXT_MIN_PAGES = 79
 SPINE_TEXT_CLEARANCE_IN = 0.0625
 

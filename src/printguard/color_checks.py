@@ -38,6 +38,17 @@ and publishes no rich-black formula; those are never presented here
 as KDP rules. On non-KDP profiles the same thresholds are heuristics
 and are labelled as such.
 
+IngramSpark basis (verified 2027-01-01, see ingramspark.py): cover
+color space CMYK, spot colors converted to CMYK, 300 ppi; color
+interior spot colors converted to CMYK, CMYK value should not
+exceed 240% (documented, not measured -- no ink-coverage summing),
+no registration black; B&W interior no spot colors/ICC profiles,
+images grayscale. IngramSpark publishes no 7 pt / 0.75 pt minimums
+on the pages checked, so its profiles disable those thresholds.
+KDP hardcover cover: its help page (checked 2027-01-01) states
+flatten/embed/300 DPI but no CMYK rule, so RGB there is heuristic
+print guidance, not a KDP rule.
+
 Not modelled: annotation appearance streams, Type3 glyphs, tiling
 pattern content streams, soft-mask image content, DefaultGray/
 DefaultRGB/DefaultCMYK remapping (presence is reported), clipping
@@ -544,11 +555,19 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                       KDP_MANUSCRIPT_SOURCE_URL, KDP_SOURCE_CHECKED,
                       MIN_FONT_PT, MIN_LINE_PT)
 
+    from .ingramspark import (INGRAM_COVER_SOURCE_URL,
+                              INGRAM_INTERIOR_SOURCE_URL,
+                              INGRAM_SOURCE_CHECKED)
     is_kdp = provider in ("kdp-interior", "kdp-cover")
+    is_kdp_hardcover = provider in ("kdp-hardcover",
+                                    "kdp-hardcover-cover")
+    is_ingram = provider in ("ingramspark", "ingramspark-cover")
     is_cover = provider == "kdp-cover"
-    # Profiles expecting print: KDP profiles and coloring-book get
-    # warnings for RGB; a generic profile that opted in gets info.
-    print_profile = is_kdp or profile_name == "coloring-book"
+    # Profiles expecting print get warnings for RGB; a generic
+    # profile that opted in gets info. KDP interiors are the
+    # exception (info: no explicit interior RGB rule).
+    print_profile = (is_kdp or is_kdp_hardcover or is_ingram
+                     or profile_name == "coloring-book")
 
     families: dict[str, Any] = {}
     rgb_pages: set = set()
@@ -612,10 +631,14 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
         "malformed_operators": inventory.malformed,
         "unreadable_pages": inventory.unreadable_pages,
         "operators_seen": inventory.operators,
-        "rule_basis": ("kdp" if is_kdp else "heuristic"),
+        "rule_basis": ("kdp" if is_kdp else
+                       "ingramspark" if is_ingram else "heuristic"),
         "source_url": KDP_COVER_SOURCE_URL if is_cover else
-        KDP_MANUSCRIPT_SOURCE_URL if is_kdp else None,
-        "source_checked": KDP_SOURCE_CHECKED if is_kdp else None,
+        KDP_MANUSCRIPT_SOURCE_URL if is_kdp else
+        INGRAM_COVER_SOURCE_URL if provider == "ingramspark-cover"
+        else INGRAM_INTERIOR_SOURCE_URL if is_ingram else None,
+        "source_checked": KDP_SOURCE_CHECKED if is_kdp else
+        INGRAM_SOURCE_CHECKED if is_ingram else None,
     }
 
     issues: list = []
@@ -654,6 +677,26 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                 "proof RGB colors, which can shift in print."
                 % (", ".join(str(p) for p in sorted(rgb_pages)),
                    KDP_SOURCE_CHECKED))
+        elif is_ingram:
+            severity = "warning"
+            message = (
+                "RGB content painted on page(s) %s. IngramSpark "
+                "cover color space is CMYK and color-interior spot "
+                "colors must be converted to CMYK (verified %s); "
+                "convert RGB to CMYK (color) or grayscale (B&W "
+                "interior) before export."
+                % (", ".join(str(p) for p in sorted(rgb_pages)),
+                   INGRAM_SOURCE_CHECKED))
+        elif provider == "kdp-hardcover":
+            severity = "info"
+            message = (
+                "RGB content painted on page(s) %s. KDP's interior "
+                "guidance (verified %s) states no explicit "
+                "RGB-vs-CMYK rule for manuscript content, so this "
+                "is information, not a KDP violation; proof RGB "
+                "colors, which can shift in print."
+                % (", ".join(str(p) for p in sorted(rgb_pages)),
+                   KDP_SOURCE_CHECKED))
         elif print_profile:
             severity = "warning"
             message = (
@@ -687,6 +730,8 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                "; KDP cover guidance does not recommend multiple "
                "color spaces in one file (verified %s)"
                % KDP_SOURCE_CHECKED if is_cover else
+               "; IngramSpark expects CMYK (verified %s)"
+               % INGRAM_SOURCE_CHECKED if is_ingram else
                " (heuristic print guidance)"),
             None, {**basis, "rgb_pages": sorted(rgb_pages),
                    "cmyk_pages": sorted(cmyk_pages)}))
@@ -704,7 +749,10 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                if summary["spot_colorants"] else "",
                "; KDP says spot colors are not compatible with its "
                "print-on-demand model (verified %s)"
-               % KDP_SOURCE_CHECKED if is_kdp else ""),
+               % KDP_SOURCE_CHECKED if is_kdp else
+               "; IngramSpark requires spot colors converted to "
+               "CMYK (verified %s)" % INGRAM_SOURCE_CHECKED
+               if is_ingram else ""),
             None, {**basis, "families": sorted(spot),
                    "colorants": summary["spot_colorants"]}))
 
@@ -719,6 +767,10 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                "(verified %s), so do not rely on the profile for "
                "the printed result." % KDP_SOURCE_CHECKED
                if is_kdp else
+               " IngramSpark B&W interiors must not include ICC "
+               "profiles; for color, spot colors convert to CMYK "
+               "and PDF/X-1a:2001 is recommended (verified %s)."
+               % INGRAM_SOURCE_CHECKED if is_ingram else
                " Whether the profile survives depends on the "
                "provider; proof the result."),
             None, {**basis,
@@ -734,6 +786,10 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                "profiles before publishing (verified %s), so this "
                "is expected for KDP and not a defect."
                % KDP_SOURCE_CHECKED if is_kdp else
+               " IngramSpark recommends PDF/X-1a:2001 export "
+               "(verified %s), which would normally declare one; "
+               "PrintGuard does not validate PDF/X conformance."
+               % INGRAM_SOURCE_CHECKED if is_ingram else
                " A PDF/X workflow would require one; generic print "
                "may not."),
             None, dict(basis)))
@@ -750,7 +806,13 @@ def finalize(inventory: ColorInventory, *, provider: Optional[str],
                ", ".join(sorted(inventory.transparency_kinds)),
                " (KDP cover and interior guidance, verified %s)"
                % KDP_SOURCE_CHECKED if is_kdp else
-               " (heuristic print guidance)"),
+               " (KDP hardcover cover guidance says flatten all "
+               "transparencies, verified %s)" % KDP_SOURCE_CHECKED
+               if provider == "kdp-hardcover-cover" else
+               " (IngramSpark recommends PDF/X-1a:2001 export, "
+               "verified %s; flattening itself is heuristic print "
+               "guidance)" % INGRAM_SOURCE_CHECKED if is_ingram
+               else " (heuristic print guidance)"),
             None, {**basis,
                    "pages": sorted(inventory.transparency_pages),
                    "kinds": sorted(inventory.transparency_kinds),

@@ -15,6 +15,19 @@ Severities: **error** (fails the check, exit 1), **warning** (fails only with
 | `encrypted_pdf_opened` | warning | Encrypted, but opened (empty/supplied password) |
 | `file_too_large` | error | Above `--max-file-size-mb`; not parsed |
 | `too_many_pages` | error | Above `--max-pages`; extra pages not inspected |
+| `too_few_pages` | error | Below profile/provider minimum (KDP paperback 24, hardcover 75, IngramSpark 18) |
+| `too_many_pages_provider` | error | Above provider maximum (`provider_max_pages`; KDP hardcover 550) |
+| `odd_page_count` | warning | Odd count where an even/divisible-by-two count is required |
+| `cover_not_single_page` | error | Hardcover/IngramSpark cover file is not a single PDF page |
+| `cover_size_not_verified` | info | Exact cover size/spine not verified (no published formula; use provider template) |
+| `ingramspark_spine_text_not_allowed` | error | IngramSpark paperback spine text below 48 pages |
+| `ingramspark_final_page_not_blank` | warning | IngramSpark interior final page is not blank (heuristic detection) |
+| `ingramspark_final_page_blank` | info | IngramSpark interior final page is blank |
+| `ingramspark_margins` | info | IngramSpark recommended margins/bleed summary with source |
+| `kdp_margins` | info | KDP minimum margins for the page count, with source |
+| `kdp_hardcover_cover_file_large` | warning | KDP hardcover cover above recommended 40 MB |
+| `kdp_hardcover_spine_text_not_verified` | info | Hardcover spine-text eligibility not verified from KDP help |
+| `ingramspark_cover_inputs_missing` | warning | Spine-text check needs `--page-count` |
 | `no_pages` | error | PDF contains no pages |
 | `resource_limit_reached` | warning | Cooperative inventory budget exhausted; font/image list may be incomplete |
 

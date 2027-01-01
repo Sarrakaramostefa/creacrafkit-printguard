@@ -313,17 +313,21 @@ def analyze(reader: Any, pages: list, fonts: list, *,
                  "rule_basis": "heuristic",
                  "source_url": KDP_MANUSCRIPT_SOURCE_URL,
                  "source_checked": KDP_SOURCE_CHECKED}))
-    if arabic_total and provider in ("kdp-interior", "kdp-cover"):
+    if arabic_total and provider in ("kdp-interior", "kdp-cover",
+                                     "kdp-hardcover",
+                                     "kdp-hardcover-cover"):
         issues.append((
             "arabic_kdp_paperback_unsupported", "warning",
             "Arabic text detected (%d character(s), %.0f%% of "
-            "extractable text) in a KDP paperback profile. KDP "
+            "extractable text) in a KDP print profile. KDP "
             "lists Arabic as eBook only and states paperback "
             "publishing for Arabic isn't currently available; RTL "
             "paperback printing is supported only in Hebrew, "
             "Yiddish and Japanese (verified %s, %s and %s). If this "
             "book's language is Arabic, it cannot be published as a "
-            "KDP paperback as things stand -- use the Arabic eBook "
+            "KDP paperback/hardcover as things stand (hardcover RTL "
+            "for Hebrew/Yiddish also isn't currently available) -- "
+            "use the Arabic eBook "
             "route or another printer. Incidental Arabic inside a "
             "supported-language book is a different case; verify "
             "the language selected at title setup."

@@ -55,6 +55,14 @@ MAX_FORM_VISITS = 100_000
 MAX_IMAGE_ENTRIES = 50_000
 MAX_FONT_ENTRIES = 10_000
 
+# Providers whose interior bleed is on three edges only (top, bottom,
+# outside; none on the bind/gutter side) -- KDP paperback/hardcover
+# and IngramSpark, all verified 2027-01-01 (see kdp.py /
+# ingramspark.py). Cover providers are not in this set.
+INTERIOR_3EDGE_PROVIDERS = ("kdp-interior", "kdp-hardcover",
+                            "ingramspark")
+KDP_INTERIOR_PROVIDERS = ("kdp-interior", "kdp-hardcover")
+
 BOX_KEYS = {
     "media": "/MediaBox",
     "crop": "/CropBox",
@@ -551,7 +559,7 @@ def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
     outside_side = "right" if gutter_side == "left" else "left"
 
     if coords["trim"] is None and profile.bleed_in > 0:
-        if profile.provider == "kdp-interior":
+        if profile.provider in INTERIOR_3EDGE_PROVIDERS:
             page_is_trim = (
                 profile.trim_width_in is not None
                 and abs(eff_w - profile.trim_width_in * 72) <= tolerance_pt
@@ -572,9 +580,15 @@ def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
                     y1 -= bleed_pt
                 if x1 > x0 and y1 > y0:
                     trim_box = (x0, y0, x1, y1)
-                    trim_source = ("inferred_kdp_bleed"
+                    # Keep the v0.4.0 KDP label stable; other
+                    # 3-edge providers get the generic label.
+                    label = ("inferred_kdp_bleed"
+                             if profile.provider in
+                             KDP_INTERIOR_PROVIDERS
+                             else "inferred_provider_bleed")
+                    trim_source = (label
                                    if profile.trim_width_in is not None
-                                   else "inferred_kdp_bleed_assumed")
+                                   else label + "_assumed")
         elif profile.trim_width_in is not None:
             target_w = (profile.trim_width_in + 2 * profile.bleed_in) * 72
             target_h = (profile.trim_height_in + 2 * profile.bleed_in) * 72
@@ -584,7 +598,23 @@ def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
                             extent[2] - bleed_pt, extent[3] - bleed_pt)
                 trim_source = "inferred_bleed"
 
-    if profile.provider == "kdp-interior":
+    if profile.provider == "ingramspark":
+        from .ingramspark import (INGRAM_INTERIOR_SOURCE_URL,
+                                  INGRAM_SOURCE_CHECKED, MARGIN_IN)
+        safe = profile.safe_margin_in
+        if safe is None:
+            safe = MARGIN_IN
+        gutter = profile.gutter_margin_in
+        if gutter is None:
+            gutter = MARGIN_IN
+        basis = ("ingramspark"
+                 if safe == MARGIN_IN and gutter == MARGIN_IN
+                 else "custom")
+        source_url = INGRAM_INTERIOR_SOURCE_URL
+        source_checked = INGRAM_SOURCE_CHECKED
+        bleed_edges = ({"top", "bottom", outside_side}
+                       if profile.bleed_in > 0 else set())
+    elif profile.provider in KDP_INTERIOR_PROVIDERS:
         from .kdp import (KDP_SOURCE_CHECKED, KDP_SOURCE_URL,
                           gutter_margin_in, outside_margin_in)
         safe = profile.safe_margin_in
@@ -747,7 +777,8 @@ def check_pdf(path: Path, profile: Profile,
         )
         pages = pages[:profile.max_pages]
 
-    # Provider page-count rules (KDP interior: min 24, even count).
+    # Provider page-count rules (KDP paperback min 24, hardcover
+    # 75-550, IngramSpark min 18; even count where required).
     if profile.min_pages is not None and report.page_count < profile.min_pages:
         report.add("too_few_pages", "error",
                    f"PDF has {report.page_count} pages, below the "
@@ -756,14 +787,53 @@ def check_pdf(path: Path, profile: Profile,
                             "min_pages": profile.min_pages,
                             "source_url": profile.source_url,
                             "source_checked": profile.source_checked})
-    if profile.require_even_pages and report.page_count % 2 == 1:
-        report.add("odd_page_count", "warning",
-                   f"PDF has an odd page count ({report.page_count}); "
-                   "KDP rounds the count up to an even number, adding a "
-                   "blank page at the end.",
+    if (profile.provider_max_pages is not None
+            and report.page_count > profile.provider_max_pages):
+        report.add("too_many_pages_provider", "error",
+                   f"PDF has {report.page_count} pages, above the "
+                   f"profile maximum of {profile.provider_max_pages} "
+                   "pages.",
                    details={"page_count": report.page_count,
-                            "rounded_page_count": report.page_count + 1})
-    if profile.provider == "kdp-interior":
+                            "provider_max_pages":
+                                profile.provider_max_pages,
+                            "source_url": profile.source_url,
+                            "source_checked": profile.source_checked})
+    if profile.require_even_pages and report.page_count % 2 == 1:
+        if profile.provider == "ingramspark":
+            odd_message = (
+                f"PDF has an odd page count ({report.page_count}); "
+                "IngramSpark requires the page count to be divisible "
+                "by two and adds blank pages during processing "
+                "(verified 2027-01-01).")
+        else:
+            odd_message = (
+                f"PDF has an odd page count ({report.page_count}); "
+                "KDP rounds the count up to an even number, adding a "
+                "blank page at the end.")
+        report.add("odd_page_count", "warning", odd_message,
+                   details={"page_count": report.page_count,
+                            "rounded_page_count": report.page_count + 1,
+                            "source_url": profile.source_url,
+                            "source_checked": profile.source_checked})
+    if profile.provider == "ingramspark":
+        report.add("ingramspark_margins", "info",
+                   "IngramSpark recommends margins of at least 0.5 in "
+                   "from final trim on all sides (including page "
+                   "numbers and non-bleeding text/art), bleed 0.125 "
+                   "in past trim except the bind/spine side, final "
+                   "page blank, fonts embedded, PDF/X-1a:2001 "
+                   "recommended (verified 2027-01-01). Maximum page "
+                   "count depends on paper/binding and is not "
+                   "checked. "
+                   + ("Content position is measured per page "
+                      "(content_geometry in the JSON report)."
+                      if profile.content_geometry else
+                      "Content position is not measured "
+                      "(enable --content-geometry to measure it)."),
+                   details={"margin_in": 0.5, "bleed_in": 0.125,
+                            "source_url": profile.source_url,
+                            "source_checked": profile.source_checked})
+    if profile.provider in KDP_INTERIOR_PROVIDERS:
         from .kdp import gutter_margin_in, outside_margin_in
         gutter = gutter_margin_in(report.page_count)
         if gutter is not None:
@@ -781,6 +851,7 @@ def check_pdf(path: Path, profile: Profile,
                           "Content position is not measured "
                           "(enable --content-geometry to measure it)."),
                        details={"gutter_margin_in": gutter,
+                                "provider": profile.provider,
                                 "rtl": profile.rtl,
                                 "outside_margin_in": outside_margin_in(profile.bleed_in > 0),
                                 "source_url": profile.source_url,
@@ -883,7 +954,8 @@ def check_pdf(path: Path, profile: Profile,
             target_w = profile.trim_width_in * POINTS_PER_INCH
             target_h = profile.trim_height_in * POINTS_PER_INCH
             bleed_page = False
-            if profile.provider == "kdp-interior" and profile.bleed_in > 0:
+            if (profile.provider in INTERIOR_3EDGE_PROVIDERS
+                    and profile.bleed_in > 0):
                 from .kdp import interior_page_size_in
                 bw, bh = interior_page_size_in(profile.trim_width_in,
                                                profile.trim_height_in, True)
@@ -893,8 +965,9 @@ def check_pdf(path: Path, profile: Profile,
                     report.pages[-1]["inferred_trim_in"] = {
                         "width_in": profile.trim_width_in,
                         "height_in": profile.trim_height_in,
-                        "basis": "page size minus KDP interior bleed "
-                                 "(0.125 in width, 0.25 in height)"}
+                        "basis": "page size minus provider interior "
+                                 "bleed (0.125 in width, 0.25 in "
+                                 "height)"}
             if (not bleed_page
                     and (abs(eff_w - target_w) > tolerance_pt
                          or abs(eff_h - target_h) > tolerance_pt)):
@@ -943,7 +1016,7 @@ def check_pdf(path: Path, profile: Profile,
                 }
                 required_pt = profile.bleed_in * POINTS_PER_INCH
                 required_sides = dict(margins_pt)
-                if profile.provider == "kdp-interior":
+                if profile.provider in INTERIOR_3EDGE_PROVIDERS:
                     # Interior bleed is on top/bottom/outside only; the
                     # gutter edge needs no bleed. It is left on odd
                     # pages / right on even in LTR books, reversed
@@ -1087,6 +1160,29 @@ def check_pdf(path: Path, profile: Profile,
             report.add(code, severity, message, page=page_no,
                        details=details)
 
+    if profile.provider == "ingramspark" and page_check_details:
+        last = page_check_details[-1] if len(page_check_details) == \
+            len(pages) else None
+        if last is not None and last.get("blank") is False:
+            report.add(
+                "ingramspark_final_page_not_blank", "warning",
+                "Final page is not blank; IngramSpark says the final "
+                "page should be blank and adds one if there is none "
+                "(verified 2027-01-01), which changes the page "
+                "count. Blank detection is heuristic (no visible "
+                "paint inside the trim).",
+                page=len(pages),
+                details={"source_url": profile.source_url,
+                         "source_checked": profile.source_checked})
+        elif last is not None and last.get("blank") is True:
+            report.add(
+                "ingramspark_final_page_blank", "info",
+                "Final page is blank, as IngramSpark expects "
+                "(verified 2027-01-01; heuristic blank detection).",
+                page=len(pages),
+                details={"source_url": profile.source_url,
+                         "source_checked": profile.source_checked})
+
     if color_inventory is not None:
         for image in report.images:
             if image["dpi_certainty"] == "not_placed_or_not_modelled":
@@ -1229,5 +1325,101 @@ def check_pdf(path: Path, profile: Profile,
                            f"{SPINE_TEXT_MIN_PAGES} pages; this book has "
                            f"{profile.page_count}.",
                            details=expected)
+
+    if profile.provider in ("kdp-hardcover-cover", "ingramspark-cover"):
+        # Verified subset only: neither provider publishes a spine
+        # formula / exact spread size on its public help pages
+        # (checked 2027-01-01), so size is reported as not verified
+        # rather than computed from an invented factor.
+        if report.page_count != 1:
+            report.add("cover_not_single_page", "error",
+                       f"Cover file has {report.page_count} pages; "
+                       "the cover (back, spine, front) must be a "
+                       "single PDF page (verified 2027-01-01).",
+                       details={"page_count": report.page_count,
+                                "source_url": profile.source_url,
+                                "source_checked":
+                                    profile.source_checked})
+        if profile.provider == "kdp-hardcover-cover":
+            report.add(
+                "cover_size_not_verified", "info",
+                "Hardcover cover size/spine NOT verified: KDP "
+                "publishes no hardcover spine factor or total-size "
+                "formula on its help pages (checked 2027-01-01); "
+                "use KDP's cover calculator/template generator. "
+                "Verified guidance: images extend 0.51 in past "
+                "the front-cover edge (wrap), text/images 0.635 "
+                "in from the book edge, 0.4 in hinge kept free of "
+                "text/barcode, own barcode 2 x 1.2 in at 300 DPI "
+                "or KDP places one lower-right on the back cover, "
+                "flatten transparencies, embed fonts, remove crop "
+                "marks, minimum 300 DPI.",
+                details={"wrap_in": 0.51, "hinge_in": 0.4,
+                         "text_from_edge_in": 0.635,
+                         "barcode_in": [2.0, 1.2],
+                         "source_url": profile.source_url,
+                         "source_checked": profile.source_checked})
+            if (report.size_bytes is not None
+                    and report.size_bytes > 40 * 1024 * 1024):
+                report.add(
+                    "kdp_hardcover_cover_file_large", "warning",
+                    "Cover file is above KDP's recommended 40 MB "
+                    "(files larger than 650 MB won't convert; "
+                    "verified 2027-01-01).",
+                    details={"size_bytes": report.size_bytes,
+                             "source_url": profile.source_url,
+                             "source_checked":
+                                 profile.source_checked})
+            if profile.spine_text:
+                report.add(
+                    "kdp_hardcover_spine_text_not_verified", "info",
+                    "Spine-text eligibility for KDP hardcover is "
+                    "not verified from KDP's public help pages "
+                    "(checked 2027-01-01); the 79-page rule encoded "
+                    "for paperback covers is not assumed to apply. "
+                    "Confirm in the cover calculator/template.",
+                    details={"page_count": profile.page_count,
+                             "source_url": profile.source_url,
+                             "source_checked":
+                                 profile.source_checked})
+        else:
+            report.add(
+                "cover_size_not_verified", "info",
+                "IngramSpark cover size/spine NOT verified: no "
+                "spine formula is published on its help pages "
+                "(checked 2027-01-01); use IngramSpark's cover "
+                "template generator for exact dimensions. "
+                "Verified guidance: full spread with 0.125 in "
+                "bleed on all four sides (hardcover: 0.625 in "
+                "wrap), CMYK, 300 ppi, type safety 0.25 in, "
+                "barcode mandatory on the back (100% black on "
+                "white; leave 1.75 x 1 in free if IngramSpark "
+                "places it) -- barcode presence/placement is not "
+                "detected by PrintGuard.",
+                details={"bleed_in": 0.125,
+                         "hardcover_wrap_in": 0.625,
+                         "type_safety_in": 0.25,
+                         "barcode_area_in": [1.75, 1.0],
+                         "source_url": profile.source_url,
+                         "source_checked": profile.source_checked})
+            if profile.spine_text and profile.page_count is None:
+                report.add(
+                    "ingramspark_cover_inputs_missing", "warning",
+                    "Spine-text eligibility cannot be checked "
+                    "without the interior page count "
+                    "(--page-count --spine-text).")
+            elif (profile.spine_text
+                    and profile.page_count is not None
+                    and profile.page_count < 48):
+                report.add(
+                    "ingramspark_spine_text_not_allowed", "error",
+                    "Paperback books below 48 pages cannot contain "
+                    f"spine text; this book has "
+                    f"{profile.page_count} pages (verified "
+                    "2027-01-01).",
+                    details={"page_count": profile.page_count,
+                             "source_url": profile.source_url,
+                             "source_checked":
+                                 profile.source_checked})
 
     return report

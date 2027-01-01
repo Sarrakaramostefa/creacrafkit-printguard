@@ -88,17 +88,20 @@ def build_parser() -> argparse.ArgumentParser:
              "Passwords are never accepted as plain CLI arguments.")
 
     check.add_argument("--page-count", type=int, default=None,
-                       help="Interior page count (KDP cover checks).")
+                       help="Interior page count (cover checks).")
     check.add_argument("--paper", default=None,
                        help="Interior paper: white, cream, groundwood, "
                             "standard-color, premium-color.")
     check.add_argument("--spine-text", action="store_true",
-                       help="Cover has spine text (KDP requires >= 79 pages).")
+                       help="Cover has spine text (KDP paperback >= 79 "
+                            "pages; IngramSpark paperback >= 48; "
+                            "KDP hardcover not verified).")
     check.add_argument("--content-geometry", dest="content_geometry",
                        action="store_true", default=None,
                        help="Measure text/image/path positions against "
                             "trim, safe margin and gutter (default on "
-                            "for kdp-paperback; heuristic margins for "
+                            "for kdp-paperback, kdp-hardcover and "
+                            "ingramspark; heuristic margins for "
                             "other profiles).")
     check.add_argument("--no-content-geometry", dest="content_geometry",
                        action="store_false", default=None,
@@ -130,8 +133,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="Color-space inventory (RGB/CMYK/gray/"
                             "ICC/spot), transparency/overprint, "
                             "small-text and thin-line warnings "
-                            "(default on for kdp-paperback, "
-                            "kdp-cover and coloring-book).")
+                            "(default on for kdp-paperback, kdp-cover, "
+                            "kdp-hardcover(-cover), "
+                            "ingramspark(-cover) and coloring-book).")
     check.add_argument("--no-color-check", dest="color_check",
                        action="store_false", default=None,
                        help="Disable the color check.")
@@ -168,12 +172,25 @@ def build_parser() -> argparse.ArgumentParser:
                        help="First art page of the single-sided "
                             "pattern (default 1; use to skip front "
                             "matter).")
-    spine = sub.add_parser("spine", help="KDP spine/cover size calculator.")
+    spine = sub.add_parser(
+        "spine",
+        help="KDP paperback spine/cover size calculator. Hardcover "
+             "and IngramSpark spine factors are not published on "
+             "the providers' public help pages (checked "
+             "2027-01-01), so --binding hardcover/ingramspark "
+             "explains where to get exact dimensions instead of "
+             "computing from an invented factor.")
     spine.add_argument("--pages", type=int, required=True)
     spine.add_argument("--paper", default="white")
     spine.add_argument("--trim", type=parse_trim, default=(6.0, 9.0),
                        metavar="WxH", help="Trim size, default 6x9.")
     spine.add_argument("--format", choices=("text", "json"), default="text")
+    spine.add_argument("--binding",
+                       choices=("paperback", "hardcover", "ingramspark"),
+                       default="paperback",
+                       help="Binding (default paperback). Hardcover/"
+                            "IngramSpark: no verified spine factor; "
+                            "use the provider template generator.")
     profiles = sub.add_parser("profiles", help="List built-in profiles.")
     profiles.add_argument("--format", choices=("text", "json"), default="text")
 
@@ -406,6 +423,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return EXIT_OK
 
     if args.command == "spine":
+        if args.binding != "paperback":
+            where = ("KDP's cover calculator/template generator"
+                     if args.binding == "hardcover" else
+                     "IngramSpark's cover template generator")
+            print(f"error: no verified {args.binding} spine factor "
+                  "is published on the provider's public help pages "
+                  "(checked 2027-01-01); PrintGuard will not invent "
+                  f"one. Get exact dimensions from {where}.",
+                  file=sys.stderr)
+            return EXIT_USAGE
         from .kdp import full_cover_size_in, gutter_margin_in
         try:
             result = full_cover_size_in(args.trim[0], args.trim[1],
