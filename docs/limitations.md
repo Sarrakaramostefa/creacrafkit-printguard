@@ -152,3 +152,8 @@ Uninspected structures, indirect action names, malformed files, unsupported
 constructs and encrypted data may hide features. A complete traversal of this
 subset is not proof of safety. PDF/X document-info declarations are detected;
 XMP-only declarations and actual PDF/X conformance are not verified.
+
+
+The optional visual scan provides raster heuristics only; it is neither a
+colorimetric prepress proof nor an exhaustive quality or malware validator.
+See [visual.md](visual.md) for exact thresholds and failure behavior.

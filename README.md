@@ -290,3 +290,11 @@ fixtures and no third-party book files. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [MIT](LICENSE) © CreaCrafKit. The sole runtime dependency, pypdf, is
 BSD-3-Clause licensed.
+
+
+### Experimental visual preflight (optional)
+
+Install `.[visual]` from source and run `printguard visual book.pdf --mode coloring`.
+Detect blank candidates, exact nonblank raster duplicates, colored pixels and
+single-sided parity issues. See [visual guide](docs/visual.md) for thresholds,
+limits, licenses and important accuracy/security caveats.

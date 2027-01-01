@@ -61,3 +61,12 @@ PrintGuard is an early MVP. Direction, in rough priority order:
 
 Have a use case? Open a feature request — real publisher workflows drive
 this list.
+
+
+## Visual preflight development
+
+- Experimental local raster metrics and exact duplicate candidates implemented
+  in the next development cycle. Remaining: near-duplicate review, visual
+  geometry overlays, validated contour/line-art analysis, and before/after
+  rendering comparison. Do not advertise them until tested on representative
+  original books and physical proofs.

@@ -40,3 +40,9 @@ files from untrusted sources.
 Document-feature findings are advisory indicators, not a malware verdict.
 An incomplete scan is reported explicitly. Keep untrusted input processing
 isolated, and do not open or execute reported attachments/actions.
+
+
+The optional visual renderer runs in a subprocess with a timeout and bounded
+raster/page budgets. These are resource controls, not a security sandbox or a
+hard memory limit. Keep PDFium/Pillow updated and use OS-level isolation for
+untrusted PDFs. No document or rendered image is sent to a service.
