@@ -60,6 +60,33 @@ printguard check --profile interior-bw --recursive --format json ./books/
 printguard check --profile coloring-book --format html -o report.html book.pdf
 ```
 
+## إصلاح الصناديق والبيانات الوصفية (v0.9.0)
+
+يكتب `printguard fix` **نسخة جديدة** مع إصلاحات حتمية لصناديق
+TrimBox/BleedBox/CropBox وللبيانات الوصفية (metadata). ملف الإدخال لا
+يُكتب فوقه أبدا — يُرفض نفس المسار (بما فيه الروابط الرمزية والصلبة) حتى
+مع `--force`، والملف الموجود مسبقا يحتاج `--force`.
+
+```bash
+# داخل كتاب KDP بمقاس الـ bleed لكن دون TrimBox/BleedBox
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11
+
+# معاينة كل التغييرات المخططة دون كتابة أي ملف
+printguard fix book.pdf --dry-run --profile kdp-paperback --trim 8.5x11 --format json
+
+# حذف البيانات الوصفية قبل الرفع (KDP يطلب ملفا دون metadata)
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11 --strip-metadata
+```
+
+الهندسة تتبع البروفايل: داخل الكتاب بثلاث حواف bleed (KDP وIngramSpark)
+يحصل على trim ملتصق بحافة التجليد (gutter) وbleed في الخارج والأعلى
+والأسفل (ينعكس مع `--rtl`)؛ الأغلفة bleed من كل الجهات؛ والبروفايلات
+العامة trim في الوسط. يُقصّ BleedBox عند MediaBox — الصناديق لا تخلق
+محتوى bleed غير موجود في الصفحة. محتوى الصفحات والخطوط والصور تُنسخ دون
+تغيير مقصود، لكن pypdf يعيد كتابة بنية الملف — عاين النسخة المصلحة قبل
+النشر. الملف المشفر ينتج نسخة غير مشفرة مع تحذير. كود الخروج `1` يعني
+أن النسخة كُتبت لكن أخطاء إعادة الفحص باقية، و`2` يعني رفضا دون أي مخرجات.
+
 ## البروفايلات
 
 | البروفايل | مقاس القص | Bleed | أدنى DPI للصور | ملاحظات |

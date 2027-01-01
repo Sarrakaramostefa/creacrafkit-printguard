@@ -287,3 +287,17 @@ U+08A0-08FF count as Arabic; Arabic Presentation Forms-A
 U+FB50-FDFF and Forms-B U+FE70-FEFF are compatibility contextual
 forms, not needed for coding text (U+FEFF, the byte order mark,
 is excluded). See [limitations.md](limitations.md).
+
+## Fix (v0.9.0)
+
+`printguard fix` (or `check --fix`) writes a new copy addressing the
+box findings above — `missing_trimbox`, `missing_bleedbox`,
+`insufficient_bleed` (only when the page actually has the bleed
+area), `trim_size_mismatch` — by setting TrimBox/BleedBox/CropBox
+from profile trim + bleed, plus document-info metadata set/strip.
+It never overwrites the input, never moves/scales/recolours content,
+and cannot create bleed content, embed fonts, or fix DPI/color/
+margin findings. The fix report re-checks input and output and
+counts box issues before/after; remaining errors keep exit code 1
+even though the copy was written. See [usage.md](usage.md#fix-v090)
+and [limitations.md](limitations.md).

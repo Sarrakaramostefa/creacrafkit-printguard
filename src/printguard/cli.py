@@ -1,9 +1,13 @@
 """Command-line interface.
 
 Exit codes (stable, intended for CI):
-  0  checks passed (warnings allowed unless --strict-warnings)
-  1  one or more check errors were found
-  2  usage or input error (bad arguments, missing files, bad profile)
+  0  checks passed (warnings allowed unless --strict-warnings);
+     for fix, the copy was written (or planned, --dry-run) and its
+     re-check has no errors
+  1  one or more check errors were found (for fix, the copy was
+     still written but its re-check has errors)
+  2  usage or input error (bad arguments, missing files, bad
+     profile; for fix, a refusal -- no output written or modified)
 """
 
 from __future__ import annotations
@@ -42,6 +46,52 @@ def parse_trim(value: str) -> tuple[float, float]:
     if width <= 0 or height <= 0:
         raise argparse.ArgumentTypeError("trim size must be positive")
     return width, height
+
+
+def _add_fix_options(parser: argparse.ArgumentParser) -> None:
+    """Options shared by `fix` and `check --fix` (v0.9.0)."""
+    parser.add_argument(
+        "--title", default=None,
+        help="Set document-info Title (empty value removes it).")
+    parser.add_argument(
+        "--author", default=None,
+        help="Set document-info Author (empty value removes it).")
+    parser.add_argument(
+        "--subject", default=None,
+        help="Set document-info Subject (empty value removes it).")
+    parser.add_argument(
+        "--keywords", default=None,
+        help="Set document-info Keywords (empty value removes it).")
+    parser.add_argument(
+        "--creator", default=None,
+        help="Set document-info Creator (default: 'CreaCrafKit "
+             "PrintGuard <version>' provenance; empty removes it).")
+    parser.add_argument(
+        "--producer", default=None,
+        help="Set document-info Producer (only changed when "
+             "supplied; empty value removes it).")
+    parser.add_argument(
+        "--strip-metadata", action="store_true",
+        help="Remove all document-info metadata and the XMP "
+             "/Metadata stream (KDP asks for no metadata). Cannot "
+             "be combined with --title/--author/etc.")
+    parser.add_argument(
+        "--keep-cropbox", action="store_true",
+        help="Leave an existing CropBox untouched (default: set "
+             "CropBox to the new BleedBox so bleed is not cropped "
+             "away).")
+    parser.add_argument(
+        "--no-boxes", action="store_true",
+        help="Metadata-only fix: do not change TrimBox/BleedBox/"
+             "CropBox (no --trim needed).")
+    parser.add_argument(
+        "--force", action="store_true",
+        help="Overwrite an existing output file. Never allows "
+             "overwriting the input file.")
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Print the planned box/metadata changes and write "
+             "nothing (-o is optional with --dry-run).")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,6 +222,77 @@ def build_parser() -> argparse.ArgumentParser:
                        help="First art page of the single-sided "
                             "pattern (default 1; use to skip front "
                             "matter).")
+    check.add_argument(
+        "--fix", action="store_true",
+        help="Fix safe box/metadata issues on a NEW copy instead "
+             "of only checking: requires exactly one input file "
+             "and -o OUTPUT.pdf for the fixed copy (the report "
+             "goes to stdout; --format text|json). Equivalent to "
+             "the fix subcommand; the input is never overwritten.")
+    _add_fix_options(check)
+
+    fix = sub.add_parser(
+        "fix",
+        help="Write a NEW copy with deterministic TrimBox/BleedBox/"
+             "CropBox and metadata fixes; the input is never "
+             "overwritten. Example: printguard fix book.pdf "
+             "-o book-fixed.pdf --profile kdp-paperback "
+             "--trim 8.5x11 --strip-metadata")
+    fix.add_argument("input", help="Input PDF file (never modified).")
+    fix.add_argument(
+        "--output", "-o", default=None,
+        help="Fixed copy to write (required unless --dry-run). "
+             "Must differ from the input; an existing file is "
+             "refused unless --force.")
+    fix.add_argument(
+        "--profile", default="generic",
+        help="Built-in profile (%s) or path to a JSON profile "
+             "file. Default: generic."
+             % ", ".join(sorted(BUILTIN_PROFILES)))
+    fix.add_argument(
+        "--trim", type=parse_trim, metavar="WxH",
+        help="Target trim size, e.g. 8.5x11 or 216x279mm. For "
+             "cover profiles this is the full cover/spread "
+             "trim-box size, except kdp-cover with --page-count, "
+             "where it is the book trim and the wraparound size "
+             "is computed.")
+    fix.add_argument("--bleed-in", type=float, default=None,
+                     help="Bleed beyond trim, in inches "
+                          "(default: profile value).")
+    fix.add_argument("--rtl", dest="rtl", action="store_true",
+                     default=None,
+                     help="Right-to-left book: gutter on the right "
+                          "on odd pages (reverses interior bleed "
+                          "geometry).")
+    fix.add_argument("--no-rtl", dest="rtl", action="store_false",
+                     default=None,
+                     help="Left-to-right pagination.")
+    fix.add_argument("--page-count", type=int, default=None,
+                     help="Interior page count (kdp-cover spine/"
+                          "wraparound computation).")
+    fix.add_argument("--paper", default=None,
+                     help="Interior paper for kdp-cover: white, "
+                          "cream, groundwood, standard-color, "
+                          "premium-color.")
+    fix.add_argument("--max-file-size-mb", type=float, default=None,
+                     help="Refuse to parse files larger than this "
+                          "(MiB).")
+    fix.add_argument("--max-pages", type=int, default=None,
+                     help="Refuse files with more pages than this "
+                          "(fix never processes only some pages).")
+    fix.add_argument("--format", choices=("text", "json"),
+                     default="text",
+                     help="Fix report format (default: text).")
+    fix.add_argument("--strict-warnings", action="store_true",
+                     help="Exit 1 when the re-check has warnings, "
+                          "not only errors.")
+    fix.add_argument(
+        "--password-env", default="PRINTGUARD_PDF_PASSWORD",
+        help="Environment variable holding a PDF password, if "
+             "needed. Encrypted input produces an unencrypted "
+             "copy, with a warning.")
+    _add_fix_options(fix)
+
     spine = sub.add_parser(
         "spine",
         help="KDP paperback spine/cover size calculator. Hardcover "
@@ -400,6 +521,55 @@ def _expand_paths(raw_paths: Sequence[str], recursive: bool,
     return unique
 
 
+def _run_fix(args, profile, input_path: Path,
+             output_path: Optional[Path]) -> int:
+    """Shared runner for `fix` and `check --fix`."""
+    from .fix import FixError, FixOptions, fix_pdf, render_fix_json, \
+        render_fix_text
+
+    if args.format not in ("text", "json"):
+        print("error: fix reports support --format text|json only",
+              file=sys.stderr)
+        return EXIT_USAGE
+    protected = []
+    profile_path = Path(args.profile)
+    if profile_path.is_file():
+        protected.append(profile_path)
+    options = FixOptions(
+        title=args.title, author=args.author, subject=args.subject,
+        keywords=args.keywords, creator=args.creator,
+        producer=args.producer, strip_metadata=args.strip_metadata,
+        keep_cropbox=args.keep_cropbox, no_boxes=args.no_boxes,
+        force=args.force, dry_run=args.dry_run)
+    password = os.environ.get(args.password_env) or None
+    try:
+        report = fix_pdf(input_path, output_path, profile,
+                         password=password, options=options,
+                         protected_paths=protected)
+    except FixError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    output = (render_fix_json(report) if args.format == "json"
+              else render_fix_text(report))
+    try:
+        sys.stdout.write(output)
+    except BrokenPipeError:
+        try:
+            sys.stdout.close()
+        except Exception:
+            pass
+        return EXIT_USAGE
+    if report["dry_run"]:
+        return EXIT_OK
+    after = report["recheck"]["after"]
+    if after and after["issue_counts"]["error"]:
+        return EXIT_CHECK_ERRORS
+    if (getattr(args, "strict_warnings", False) and after
+            and after["issue_counts"]["warning"]):
+        return EXIT_CHECK_ERRORS
+    return EXIT_OK
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -457,6 +627,35 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"Source: {result['source_url']} "
                   f"(checked {result['source_checked']})")
         return EXIT_OK
+
+    if args.command == "fix":
+        try:
+            profile = load_profile(args.profile)
+        except ProfileError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        if args.trim is not None:
+            profile.trim_width_in, profile.trim_height_in = args.trim
+        if args.bleed_in is not None:
+            profile.bleed_in = args.bleed_in
+        if args.rtl is not None:
+            profile.rtl = args.rtl
+        if args.page_count is not None:
+            profile.page_count = args.page_count
+        if args.paper is not None:
+            profile.paper = args.paper
+        if args.max_file_size_mb is not None:
+            profile.max_file_size_mb = args.max_file_size_mb
+        if args.max_pages is not None:
+            profile.max_pages = args.max_pages
+        try:
+            profile.validate()
+        except ProfileError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        return _run_fix(
+            args, profile, Path(args.input),
+            Path(args.output) if args.output else None)
 
     # --- check -------------------------------------------------------------
     try:
@@ -516,6 +715,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except ProfileError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
+
+    fix_options_used = any(
+        getattr(args, dest) is not None
+        for dest in ("title", "author", "subject", "keywords",
+                     "creator", "producer")) or any(
+        getattr(args, dest)
+        for dest in ("strip_metadata", "keep_cropbox", "no_boxes",
+                     "force", "dry_run"))
+    if fix_options_used and not args.fix:
+        print("error: fix options (--title/--strip-metadata/--force/"
+              "--dry-run/...) require --fix (or the fix subcommand)",
+              file=sys.stderr)
+        return EXIT_USAGE
+    if args.fix:
+        if args.recursive or len(args.paths) != 1 \
+                or not Path(args.paths[0]).is_file():
+            print("error: check --fix requires exactly one input "
+                  "PDF file (no directories or --recursive)",
+                  file=sys.stderr)
+            return EXIT_USAGE
+        return _run_fix(
+            args, profile, Path(args.paths[0]),
+            Path(args.output) if args.output else None)
 
     input_errors: list[str] = []
     files = _expand_paths(args.paths, args.recursive, input_errors)

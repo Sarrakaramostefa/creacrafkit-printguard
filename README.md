@@ -105,7 +105,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.8.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.9.0 — profile: coloring-book
 Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
 [WARN] sample.pdf
@@ -115,6 +115,46 @@ Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
 Note: generic preflight only; this does not guarantee acceptance by any print provider.
 ```
+
+## Fixing boxes and metadata (v0.9.0)
+
+`printguard fix` writes a **new copy** with deterministic
+TrimBox/BleedBox/CropBox and document-info metadata fixes. The input
+file is never overwritten — the same path (including symlink/hard-link
+aliases) is refused even with `--force`, and an existing output needs
+`--force`.
+
+```bash
+# KDP interior exported at bleed size but missing TrimBox/BleedBox
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11
+
+# Same, right-to-left pagination, metadata stripped for upload
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback-rtl --trim 8.5x11 --strip-metadata
+
+# Preview every planned change without writing a file
+printguard fix book.pdf --dry-run --profile kdp-paperback --trim 8.5x11 --format json
+
+# Equivalent wrapper form
+printguard check --fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11
+```
+
+Geometry follows the profile: interior three-edge profiles (KDP,
+IngramSpark) get a gutter-flush trim with bleed on outside/top/bottom
+(reversed with `--rtl`); covers get all-side bleed; generic profiles a
+centred trim. BleedBox is clipped to the MediaBox — boxes cannot
+create bleed content that is not on the page, so short bleed still
+warns after the fix. CropBox is set to the BleedBox unless
+`--keep-cropbox`. `--title/--author/--subject/--keywords/--producer`
+change only when supplied (empty removes), Creator defaults to a
+PrintGuard provenance string, and `--strip-metadata` removes document
+info plus XMP (KDP asks for no metadata). Content streams, fonts and
+images are copied without intentional change, but pypdf rewrites the
+file structure — proof the fixed copy before publishing. Encrypted
+input produces an unencrypted copy, with a warning. The report shows
+per-page old/new boxes and before/after box-issue counts from a full
+re-check; exit `1` means the copy was written but re-check errors
+remain, `2` means refusal and no output. See
+[usage](docs/usage.md#fix-v090).
 
 ## Profiles
 

@@ -29,8 +29,12 @@ PrintGuard is an early MVP. Direction, in rough priority order:
 - ~~Spine-width helper~~ shipped in v0.2.0 with KDP profiles.
 
 ## Medium term
-- Optional `--fix` for safe, lossless metadata/box fixes (never rewriting
-  page content silently).
+- ~~Optional `--fix` for safe, lossless metadata/box fixes (never rewriting
+  page content silently)~~ shipped in v0.9.0 as `printguard fix`
+  (also `check --fix`): new copy only, gutter-flush/centred/cover
+  box geometry, metadata set/strip, dry-run, re-check verification.
+  Follow-ups: incremental-update writing to preserve file structure,
+  XMP rewriting instead of preserve-or-strip.
 - Watch mode for a folder during book production.
 - Machine-readable rule catalogue so other tools can consume check codes.
 - Market companion follow-ups (offline only): more seed languages

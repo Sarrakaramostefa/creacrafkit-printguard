@@ -186,3 +186,17 @@ eBook only on KDP and Arabic paperback publishing isn't currently
 available, so there is deliberately no Arabic KDP paperback
 profile; use `--rtl` with a generic/custom profile for Arabic
 print with another provider. See [checks.md](checks.md#arabic--rtl-v070).
+
+## Fix geometry per profile (v0.9.0)
+
+`printguard fix` derives its box geometry from the profile:
+interior three-edge providers (`kdp-interior`, `kdp-hardcover`,
+`ingramspark`) get a gutter-flush trim with bleed on outside/top/
+bottom (reversed when `rtl` is true); cover providers and the
+generic `cover` profile get all-side bleed with a centred trim;
+all other profiles get a centred trim with all-side bleed.
+`bleed_in` and the trim size come from the profile unless
+`--bleed-in`/`--trim` override them. For `kdp-cover` with
+`page_count` set, the trim box is the computed wraparound cover;
+otherwise a cover profile's trim is the full cover/spread trim-box
+size. See [usage.md](usage.md#fix-v090).

@@ -6,6 +6,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
+### Added
+- Safe `fix` (also `check --fix`): writes a NEW copy with
+  deterministic TrimBox/BleedBox/CropBox and document-info metadata
+  fixes; the input is never overwritten (same path, symlink and
+  hard-link aliases refused, even with `--force`; an existing output
+  needs `--force`). The copy is written to a temp file, verified
+  (re-opened, page count, planned boxes/metadata, structural
+  re-check), then renamed into place; on any refusal no output is
+  created or modified. Exit 0 = written/planned with a clean
+  re-check, 1 = written but re-check errors remain, 2 = refusal.
+  - Geometry from profile trim + bleed: interior three-edge
+    profiles (KDP paperback/hardcover, IngramSpark) get a
+    gutter-flush trim with bleed on outside/top/bottom, reversed
+    under `--rtl`; cover profiles get all-side bleed; generic
+    profiles a centred trim. The trim+bleed block is centred when
+    the page is larger (crop-marks exports). BleedBox is trim
+    expanded on the bleed edges, clipped to the MediaBox (boxes
+    cannot create bleed content; short bleed warns and stays
+    flagged). CropBox is set to the BleedBox so bleed is not
+    cropped away (`--keep-cropbox` opts out). MediaBox/ArtBox are
+    untouched. A page smaller than the trim is refused;
+    `--no-boxes` is the metadata-only escape. For `kdp-cover`
+    with `--page-count`, `--trim` is the book trim and the
+    wraparound trim box is computed; otherwise cover `--trim` is
+    the full cover/spread trim-box size.
+  - Metadata: `--title/--author/--subject/--keywords/--producer`
+    change only when supplied (empty value removes the entry);
+    Creator defaults to a `CreaCrafKit PrintGuard 0.9.0`
+    provenance string (`--creator` overrides, empty removes).
+    `--strip-metadata` removes all document-info entries and the
+    XMP `/Metadata` stream (KDP asks for no metadata); XMP is
+    otherwise preserved with a staleness warning.
+  - `--dry-run` prints planned per-page changes (text or JSON)
+    and writes nothing. Reports include before/after box-issue
+    counts from a full re-check of input and output, input/output
+    SHA-256, and per-page old/new boxes. Content streams, fonts
+    and images are copied by pypdf clone without intentional
+    change, but the file structure is rewritten -- proof the
+    output before publishing. Encrypted input (password via
+    environment variable) produces an unencrypted copy, with a
+    warning.
+
 ## [0.8.0] - 2027-01-01
 
 ### Added

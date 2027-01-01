@@ -123,3 +123,22 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   books and cover wraparound mirroring are not modelled.
 - **Directory scans** do not follow symlinked subdirectories, and the
   same file passed twice is checked once.
+- **Fix** (v0.9.0) changes only page boxes (Trim/Bleed/Crop) and
+  document-info metadata on a new copy. It does not move, scale or
+  recolour content, embed fonts, raise image DPI, flatten
+  transparency, convert colour spaces, or create bleed content —
+  a page without bleed area keeps its `insufficient_bleed` finding.
+  Trim placement assumes the page extent is the trim+bleed block
+  (centred when the page is larger, e.g. crop-marks exports); if
+  your export offset the block asymmetrically, the boxes will be
+  placed by that rule, not by detecting the artwork — proof the
+  output. The file is rewritten by pypdf clone, so structure,
+  object numbering and compression change even though content
+  streams/fonts/images are copied without intentional change;
+  signatures, incremental-update history and encryption are not
+  preserved (encrypted input yields an unencrypted copy, warned).
+  XMP metadata is preserved as-is or stripped whole, never
+  rewritten, so preserved XMP can disagree with updated document
+  info. Annotations, AcroForm fields, outlines and optional content
+  are carried by the clone but not verified beyond re-opening,
+  page count, planned boxes/metadata and a structural re-check.

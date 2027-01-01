@@ -4,6 +4,7 @@
 
 ```bash
 printguard check [options] FILE_OR_DIR [FILE_OR_DIR ...]
+printguard fix INPUT.pdf -o OUTPUT.pdf [options]   # or: check --fix INPUT.pdf -o OUTPUT.pdf
 printguard profiles [--format text|json]
 printguard spine --pages N [--paper NAME] [--trim WxH] [--binding paperback|hardcover|ingramspark]
 printguard --version
@@ -45,14 +46,100 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--min-line-pt PT` | Thin-line threshold (default 0.75; `0` disables; setting it enables the color check) |
 | `--rtl` / `--no-rtl` | RTL pagination: odd pages left-hand, gutter right (default on for `kdp-paperback-rtl`; Arabic detection always runs) |
 | `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
+| `--fix` | With `check`: fix one input file to a new copy (see below); `-o` is then the fixed PDF, not the report |
+
+## Fix (v0.9.0)
+
+`printguard fix INPUT.pdf -o OUTPUT.pdf` (equivalently
+`printguard check --fix INPUT.pdf -o OUTPUT.pdf`, one file only)
+writes a **new copy** with deterministic page-box and metadata fixes.
+Safety rules, in order:
+
+- The input is never opened for writing. An output resolving to the
+  input (same path, symlink or hard-link alias) is refused, even
+  with `--force`. The profile JSON file is likewise protected.
+- An existing output is refused unless `--force`.
+- The copy is written to a temp file in the output directory,
+  verified (re-opened, same page count, planned boxes/metadata
+  present, structural re-check), and only then renamed into place.
+  On any refusal (exit `2`) no output is created or modified.
+- Only `/TrimBox`, `/BleedBox`, `/CropBox` and document-info
+  metadata change. Content streams, fonts and images are copied by
+  pypdf clone without intentional change, but the file structure,
+  object numbering and compression are rewritten — proof the output
+  and use the provider's previewer before publishing.
+- Encrypted input (password via `--password-env`) produces an
+  **unencrypted** copy, with a warning in the report.
+
+Box geometry is derived from profile trim + bleed (`--trim`,
+`--bleed-in` override the profile):
+
+| Profile kind | Trim placement | Bleed edges |
+|---|---|---|
+| Interior three-edge (`kdp-paperback(-rtl)`, `kdp-hardcover`, `ingramspark`) | Flush with the gutter edge of the trim+bleed block; odd pages right-hand (gutter left), even left-hand; `--rtl` reverses | Outside, top, bottom |
+| Cover (`cover`, `kdp-cover`, `kdp-hardcover-cover`, `ingramspark-cover`) | Centred | All four |
+| Generic (`generic` + `--trim`, `coloring-book`, `interior-bw`, custom) | Centred | All four |
+
+Details and decisions:
+
+- If the page is larger than trim+bleed (e.g. a crop-marks export),
+  the trim+bleed block is centred in the page extent and the extra
+  area falls outside the BleedBox/CropBox; the report warns.
+- `BleedBox` = trim expanded by the bleed on the bleed edges,
+  **clipped to the MediaBox**. Boxes cannot create bleed content:
+  a trim-size page gets correct boxes but keeps its
+  `insufficient_bleed` finding, with a warning.
+- `CropBox` is **set to the BleedBox** (v0.9.0 decision) so a stale
+  CropBox cannot crop the bleed area away; `--keep-cropbox` leaves
+  it untouched (and warns if it clips the bleed). MediaBox and
+  ArtBox are never changed.
+- A page smaller than the target trim is refused (no guessing);
+  `--no-boxes` performs a metadata-only fix instead. Profiles
+  without a trim size need `--trim` for the box fix.
+- Cover `--trim` is the **full cover/spread trim-box size**
+  (including spine), except `kdp-cover` with `--page-count`
+  (and `--paper`), where `--trim` is the book trim and the
+  wraparound trim box is computed from the verified KDP factors.
+  Hardcover/IngramSpark cover size is not computed (no published
+  formula) — take the spread size from the provider template.
+- Rotated pages (90/270°) and `/UserUnit` are handled in unrotated
+  page coordinates; the gutter edge rotates with the page.
+
+Metadata options: `--title`, `--author`, `--subject`, `--keywords`,
+`--producer` change only when supplied, and an empty value
+(`--title ""`) removes that entry. `--creator` defaults to a
+`CreaCrafKit PrintGuard <version>` provenance string. Other entries
+(dates etc.) are preserved. `--strip-metadata` removes **all**
+document-info entries and the XMP `/Metadata` stream — KDP asks for
+no metadata in submitted files — and cannot be combined with the
+setters. Without stripping, XMP is preserved unchanged and the
+report warns it may contain older title/creator values.
+
+`--dry-run` prints the planned per-page changes and writes nothing
+(`-o` optional). `--format json` emits the full fix report: input/
+output names, sizes and SHA-256, profile/mode/trim/bleed/rtl,
+per-page old/new boxes with changes and warnings, metadata
+before/after, and before/after re-check summaries with box-issue
+counts (`missing_trimbox`, `missing_bleedbox`, `insufficient_bleed`,
+`trim_size_mismatch`, …). Text format lists up to 50 pages.
+
+Examples:
+
+```bash
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11
+printguard fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11 --rtl --strip-metadata
+printguard fix cover.pdf -o cover-fixed.pdf --profile kdp-cover --trim 8.5x11 --page-count 100 --paper white
+printguard fix book.pdf --dry-run --profile coloring-book --format json
+printguard check --fix book.pdf -o book-fixed.pdf --profile kdp-paperback --trim 8.5x11 --title "My Book" --author "An Author"
+```
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Checks passed (warnings allowed unless `--strict-warnings`) |
-| `1` | One or more check errors |
-| `2` | Usage/input error: bad arguments, missing input, invalid profile, unwritable report file |
+| `0` | Checks passed (warnings allowed unless `--strict-warnings`); for `fix`, copy written (or planned with `--dry-run`) and its re-check has no errors |
+| `1` | One or more check errors; for `fix`, the copy **was written** but its re-check still has errors (see the report) |
+| `2` | Usage/input error: bad arguments, missing input, invalid profile, unwritable report file; for `fix`, a refusal — no output created or modified |
 
 If some inputs are missing but others were checked, the report is still
 produced and the exit code is `2`.
