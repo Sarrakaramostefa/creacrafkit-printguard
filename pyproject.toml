@@ -46,6 +46,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+visual = ["pypdfium2>=5.16,<6", "Pillow>=12,<13"]
 
 [project.scripts]
 printguard = "printguard.cli:main"

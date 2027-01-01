@@ -172,3 +172,9 @@ presentation-form counts and pages, catalog `/Lang` and
 ViewerPreferences direction, fonts on Arabic pages, and the KDP
 Arabic basis (eBook only, verified 2027-01-01). Issue codes are stable
 API; see [checks.md](checks.md).
+
+
+## Optional visual preflight
+
+See [visual.md](visual.md) for installation, command examples, JSON findings,
+limits and exit codes. Run alongside the structural `check`, not instead of it.

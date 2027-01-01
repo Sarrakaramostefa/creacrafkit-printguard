@@ -316,6 +316,9 @@ def build_parser() -> argparse.ArgumentParser:
     profiles = sub.add_parser("profiles", help="List built-in profiles.")
     profiles.add_argument("--format", choices=("text", "json"), default="text")
 
+    from .visual import add_visual_parser
+    add_visual_parser(sub)
+
     market = sub.add_parser(
         "market",
         help="Optional offline market-research companion (calendar, "
@@ -578,6 +581,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
+
+    if args.command == "visual":
+        from .visual import visual_cli
+        return visual_cli(args)
 
     if args.command == "market":
         return _run_market(args)
