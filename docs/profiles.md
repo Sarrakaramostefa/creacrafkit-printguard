@@ -75,3 +75,16 @@ unset margins default to heuristics (safe 0.375 in with bleed /
 0.25 in without, gutter 0.375 in) and are labelled as such in reports;
 setting both margins labels them `custom`. See
 [checks.md](checks.md#content-geometry-v040).
+
+## Page checks (v0.5.0)
+
+`crop_mark_check`, `blank_page_check`, `white_border_check` and
+`single_sided` (bools) plus `single_sided_start_page` (positive
+integer, default 1) are profile keys; `--crop-marks` /
+`--blank-pages` / `--white-border` / `--single-sided` (and
+`--no-...` forms, `--single-sided-start PAGE`) override per run.
+Crop/blank/white-border default on for `kdp-paperback` and
+`coloring-book`; white-border only runs when `bleed_in > 0`.
+Single-sided is opt-in everywhere: it is a coloring-book production
+recommendation, not a provider rule. See
+[checks.md](checks.md#page-checks-v050).

@@ -6,6 +6,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Added
+- Page checks: crop marks, white borders, blank-page runs and an
+  opt-in single-sided coloring pattern. Per-page detail in the JSON
+  report under `pages[].page_checks`, aggregate under `page_checks`.
+  - Crop marks: thin axis-aligned line segments outside the trim at
+    page corners (pairs at >= 2 corners) report
+    `crop_marks_detected`; a page sized trim + 0.5 in in both
+    dimensions (the "crop marks + bleed" export pattern, e.g. Canva
+    PDF Print with crop marks and bleed) reports
+    `crop_marks_suspected_dimension`, labelled heuristic with the
+    measured excess. KDP prohibits crop/trim/printer's marks
+    (verified 2027-01-01, KDP help G202145060); strong evidence on
+    `kdp-paperback` is an error, otherwise a warning.
+  - White border: on bleed profiles, substantial artwork stopping
+    short of every bleed edge with a near-uniform frame reports one
+    aggregated `white_border_suspected` warning with the gap to each
+    bleed edge in mm. Text-only pages and full-bleed art are not
+    flagged; an intentional white frame will be (ignore it then).
+    KDP bleed rule verified 2027-01-01 (G202145060, GVBQ3CMEQW3W2VL6).
+  - Blank pages: no visible painted content inside the trim
+    (invisible/whitespace-only/white-painted elements do not count;
+    folio-only pages count as blank) reports the blank list, runs and
+    longest run. Runs over the verified KDP limits -- 4 consecutive
+    at the beginning/middle, 10 at the end (G202145060, G201834260)
+    -- report `too_many_consecutive_blank_pages` (error on
+    `kdp-paperback`, warning elsewhere), plus a
+    `blank_pages_summary` info.
+  - Single-sided coloring (`--single-sided`, opt-in,
+    `--single-sided-start PAGE` to skip front matter): flags art on
+    both sides of a leaf (`single_sided_pattern_break`) and confirms
+    the alternating art/blank pattern when it holds. A production
+    recommendation against marker bleed-through, not a KDP rule,
+    labelled heuristic.
+  - Defaults: crop/blank/white-border on for `kdp-paperback` and
+    `coloring-book` (white-border only when the profile expects
+    bleed); opt in elsewhere with `--crop-marks`, `--blank-pages`,
+    `--white-border` (and `--no-...` to disable), or the profile keys
+    `crop_mark_check`, `blank_page_check`, `white_border_check`,
+    `single_sided`, `single_sided_start_page`.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

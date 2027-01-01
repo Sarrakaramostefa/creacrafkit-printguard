@@ -59,6 +59,18 @@ class Profile:
     content_geometry: bool = False
     safe_margin_in: Optional[float] = None
     gutter_margin_in: Optional[float] = None
+    # Page checks (v0.5.0): crop marks, blank-page runs, white-border
+    # frame, single-sided coloring pattern. Crop/blank/white default
+    # on for kdp-paperback and coloring-book (both bleed profiles;
+    # white-border only runs when bleed_in > 0). KDP blank limits
+    # (4 beginning/middle, 10 end) and the crop-mark prohibition were
+    # verified 2027-01-01 (see page_checks.py); single-sided is a
+    # heuristic recommendation, opt-in only.
+    crop_mark_check: bool = False
+    blank_page_check: bool = False
+    white_border_check: bool = False
+    single_sided: bool = False
+    single_sided_start_page: int = 1
 
     def validate(self) -> "Profile":
         if (self.trim_width_in is None) != (self.trim_height_in is None):
@@ -107,8 +119,16 @@ class Profile:
             if value is not None and (not isinstance(value, int)
                                       or isinstance(value, bool) or value <= 0):
                 raise ProfileError(f"{label} must be a positive integer or null")
-        if not isinstance(self.content_geometry, bool):
-            raise ProfileError("content_geometry must be true or false")
+        for label in ("content_geometry", "crop_mark_check",
+                      "blank_page_check", "white_border_check",
+                      "single_sided"):
+            if not isinstance(getattr(self, label), bool):
+                raise ProfileError(f"{label} must be true or false")
+        if (not isinstance(self.single_sided_start_page, int)
+                or isinstance(self.single_sided_start_page, bool)
+                or self.single_sided_start_page <= 0):
+            raise ProfileError(
+                "single_sided_start_page must be a positive integer")
         from .kdp import PAPER_FACTORS
         if self.paper not in PAPER_FACTORS:
             raise ProfileError(
@@ -136,7 +156,8 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         name="coloring-book",
         description=(
             "Coloring / activity book interior at a common 8.5 x 11 in "
-            "trim with 0.125 in bleed. Generic preset, not a provider "
+            "trim with 0.125 in bleed, crop-mark/blank-page/white-"
+            "border checks on. Generic preset, not a provider "
             "guarantee."
         ),
         trim_width_in=8.5,
@@ -144,6 +165,9 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         bleed_in=0.125,
         require_bleed_box=False,
         min_image_dpi=300.0,
+        crop_mark_check=True,
+        blank_page_check=True,
+        white_border_check=True,
     ),
     "kdp-paperback": Profile(
         name="kdp-paperback",
@@ -163,6 +187,9 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         min_pages=24,
         require_even_pages=True,
         content_geometry=True,
+        crop_mark_check=True,
+        blank_page_check=True,
+        white_border_check=True,
     ),
     "kdp-cover": Profile(
         name="kdp-cover",
@@ -210,6 +237,10 @@ _BOOL_FIELDS = {
     "require_even_pages",
     "spine_text",
     "content_geometry",
+    "crop_mark_check",
+    "blank_page_check",
+    "white_border_check",
+    "single_sided",
     "require_bleed_box",
     "require_embedded_fonts",
     "allow_mixed_page_sizes",
@@ -235,6 +266,11 @@ def profile_from_dict(data: Any, source: str = "profile") -> Profile:
         elif key in _BOOL_FIELDS:
             if not isinstance(value, bool):
                 raise ProfileError(f"{source}: {key} must be true or false")
+            cleaned[key] = value
+        elif key == "single_sided_start_page":
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ProfileError(
+                    f"{source}: {key} must be a positive integer")
             cleaned[key] = value
         elif key in ("max_pages", "min_pages", "page_count"):
             if value is not None and (not isinstance(value, int) or isinstance(value, bool)):

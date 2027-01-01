@@ -31,6 +31,11 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--output FILE` / `-o` | Write report to a file instead of stdout |
 | `--strict-warnings` | Exit `1` on warnings, not only errors |
 | `--content-geometry` / `--no-content-geometry` | Measure content vs trim/safe/gutter (default on for `kdp-paperback`) |
+| `--crop-marks` / `--no-crop-marks` | Detect crop/trim marks and the trim + 0.5 in export pattern (default on for `kdp-paperback`, `coloring-book`) |
+| `--blank-pages` / `--no-blank-pages` | Blank pages and consecutive runs, KDP limits 4/10 (default on as above) |
+| `--white-border` / `--no-white-border` | Uniform white frame short of the bleed edges (bleed profiles; default on as above) |
+| `--single-sided` / `--no-single-sided` | Alternating art/blank coloring pattern, heuristic (opt-in) |
+| `--single-sided-start PAGE` | First art page of the single-sided pattern (skip front matter) |
 | `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
 
 ## Exit codes
@@ -59,5 +64,8 @@ produced and the exit code is `2`.
 profile used, per-file status, pages, fonts, images, and issues
 (`code`, `severity`, `message`, `page`, `details`). When content
 geometry is enabled, each page also carries `content_geometry` with
-bounding boxes and distances to trim in mm. Issue codes are stable
+bounding boxes and distances to trim in mm. Page checks add
+`pages[].page_checks` and a per-file `page_checks` aggregate
+(blank list/runs, crop-mark and white-border pages, single-sided
+pattern) when enabled. Issue codes are stable
 API; see [checks.md](checks.md).

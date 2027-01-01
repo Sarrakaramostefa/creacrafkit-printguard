@@ -21,6 +21,14 @@ Sources (official KDP help):
   even numbers on left pages):
   https://kdp.amazon.com/en_US/help/topic/G201834260/
 
+Page-check rules verified 2027-01-01 on "Save Your Manuscript File"
+(G202145060) and "Fix Paperback and Hardcover Formatting Issues"
+(G201834260): submitted files should not contain crop marks, trim
+marks or printer's marks (disable printer's marks); no more than 4
+consecutive blank pages at the beginning or middle of a manuscript
+file and/or 10 consecutive blank pages at the end; bleed content
+extends 0.125 in past the trim line on top/bottom/outside to prevent
+a white border after trimming. See page_checks.py.
 Content-geometry rules re-verified 2027-01-01 on the two help pages
 above: bleed objects must extend 0.125 in past the trim line on the
 top, bottom, and outside edges; top/bottom/outside margins are at
@@ -36,6 +44,10 @@ from typing import Optional
 
 KDP_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6"
 KDP_FIXES_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/G201834260/"
+KDP_MANUSCRIPT_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/G202145060")
+MAX_BLANK_BEGINNING_OR_MIDDLE = 4
+MAX_BLANK_END = 10
 KDP_SOURCE_CHECKED = "2027-01-01"
 
 BLEED_IN = 0.125

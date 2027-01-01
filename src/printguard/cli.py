@@ -103,6 +103,33 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--no-content-geometry", dest="content_geometry",
                        action="store_false", default=None,
                        help="Disable the content-geometry check.")
+    for flag, dest, help_text in (
+            ("crop-marks", "crop_mark_check",
+             "Detect probable crop/trim marks at page corners and "
+             "the trim + 0.5 in crop-mark export size pattern "
+             "(default on for kdp-paperback and coloring-book)."),
+            ("blank-pages", "blank_page_check",
+             "Detect blank pages and consecutive blank runs "
+             "(KDP limits: 4 beginning/middle, 10 end; default on "
+             "for kdp-paperback and coloring-book)."),
+            ("white-border", "white_border_check",
+             "Warn when substantial art stops short of every bleed "
+             "edge with a uniform white frame (bleed profiles only; "
+             "default on for kdp-paperback and coloring-book)."),
+            ("single-sided", "single_sided",
+             "Check the single-sided coloring pattern: art page "
+             "alternating with blank verso (heuristic "
+             "recommendation, not a KDP rule; opt-in).")):
+        check.add_argument("--" + flag, dest=dest, action="store_true",
+                           default=None, help=help_text)
+        check.add_argument("--no-" + flag, dest=dest,
+                           action="store_false", default=None,
+                           help="Disable the --%s check." % flag)
+    check.add_argument("--single-sided-start", type=int, default=None,
+                       metavar="PAGE",
+                       help="First art page of the single-sided "
+                            "pattern (default 1; use to skip front "
+                            "matter).")
     spine = sub.add_parser("spine", help="KDP spine/cover size calculator.")
     spine.add_argument("--pages", type=int, required=True)
     spine.add_argument("--paper", default="white")
@@ -397,6 +424,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         profile.spine_text = True
     if args.content_geometry is not None:
         profile.content_geometry = args.content_geometry
+    for dest in ("crop_mark_check", "blank_page_check",
+                 "white_border_check", "single_sided"):
+        value = getattr(args, dest)
+        if value is not None:
+            setattr(profile, dest, value)
+    if args.single_sided_start is not None:
+        profile.single_sided_start_page = args.single_sided_start
     try:
         profile.validate()
     except ProfileError as exc:

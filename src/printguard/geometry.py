@@ -116,6 +116,15 @@ class _Element:
     invisible: bool = False
     whitespace_only: bool = False
     approximate: bool = False
+    # Straight construction segments ((x1,y1,x2,y2), ...) for paths;
+    # used by crop-mark detection (page_checks.py). Curve control
+    # points produce segments too, but those are rarely axis-aligned
+    # thin lines at a trim corner, which is what detection requires.
+    segments: tuple = ()
+    # Painted (near-)white via g/rg/k colour operators we model.
+    # Unknown colour spaces report False (not assumed white).
+    painted_white: bool = False
+    line_width_pt: float = 1.0
 
 
 @dataclass
@@ -248,6 +257,8 @@ class _Graphics:
     leading: float = 0.0
     render_mode: int = 0
     rise: float = 0.0
+    fill_white: bool = False
+    stroke_white: bool = False
 
     def copy(self) -> "_Graphics":
         return _Graphics(**self.__dict__)
@@ -303,7 +314,8 @@ def _text_element(state: _State, gfx: _Graphics, fonts: dict,
                 "text", bbox,
                 invisible=(gfx.render_mode == 3),
                 whitespace_only=not visible,
-                approximate=approximate))
+                approximate=approximate,
+                painted_white=gfx.fill_white))
             if approximate:
                 state.text_approximate = True
     return _compose((1.0, 0.0, 0.0, 1.0, advance, 0.0), text_matrix)
@@ -332,7 +344,7 @@ def _walk(state: _State, stream_owner: Any, resources: Any,
     fonts = _font_map(resources)
 
     stack: list = []
-    path_points: list = []
+    path_subpaths: list = []  # list of point lists, one per subpath
     text_matrix: Matrix = IDENTITY
     line_matrix: Matrix = IDENTITY
     in_text = False
@@ -421,38 +433,92 @@ def _walk(state: _State, stream_owner: Any, resources: Any,
                             resources, depth)
             elif op == "re" and len(operands) == 4:
                 x, y, w, h = (float(v) for v in operands)
-                for px, py in ((x, y), (x + w, y), (x, y + h),
-                               (x + w, y + h)):
-                    path_points.append(_apply(gfx.ctm, px, py))
-            elif op in ("m", "l") and len(operands) == 2:
-                path_points.append(_apply(
-                    gfx.ctm, float(operands[0]), float(operands[1])))
+                corners = [_apply(gfx.ctm, px, py) for px, py in
+                           ((x, y), (x + w, y), (x + w, y + h),
+                            (x, y + h), (x, y))]
+                path_subpaths.append(corners)
+            elif op == "m" and len(operands) == 2:
+                path_subpaths.append([_apply(
+                    gfx.ctm, float(operands[0]), float(operands[1]))])
+            elif op == "l" and len(operands) == 2:
+                point = _apply(gfx.ctm, float(operands[0]),
+                               float(operands[1]))
+                if path_subpaths:
+                    path_subpaths[-1].append(point)
+                else:
+                    path_subpaths.append([point])
             elif op == "c" and len(operands) == 6:
                 for i in (0, 2, 4):
-                    path_points.append(_apply(
-                        gfx.ctm, float(operands[i]), float(operands[i + 1])))
+                    point = _apply(gfx.ctm, float(operands[i]),
+                                   float(operands[i + 1]))
+                    if not path_subpaths:
+                        path_subpaths.append([])
+                    path_subpaths[-1].append(point)
             elif op in ("v", "y") and len(operands) == 4:
                 for i in (0, 2):
-                    path_points.append(_apply(
-                        gfx.ctm, float(operands[i]), float(operands[i + 1])))
+                    point = _apply(gfx.ctm, float(operands[i]),
+                                   float(operands[i + 1]))
+                    if not path_subpaths:
+                        path_subpaths.append([])
+                    path_subpaths[-1].append(point)
             elif op == "h":
-                pass
+                if path_subpaths and path_subpaths[-1]:
+                    path_subpaths[-1].append(path_subpaths[-1][0])
             elif op in _PAINT_OPS or op == "n":
+                path_points = [pt for sub in path_subpaths for pt in sub]
                 if op in _PAINT_OPS and path_points:
                     bbox = _bbox_of_points(path_points)
                     if bbox is not None:
+                        a, b, c, d, _e, _f = gfx.ctm
+                        scale = max(math.hypot(a, b), math.hypot(c, d),
+                                    1e-9)
                         if op in _STROKE_OPS:
-                            a, b, c, d, _e, _f = gfx.ctm
-                            expand = (abs(gfx.line_width) / 2.0) * max(
-                                math.hypot(a, b), math.hypot(c, d), 1e-9)
+                            expand = (abs(gfx.line_width) / 2.0) * scale
                             bbox = (bbox[0] - expand, bbox[1] - expand,
                                     bbox[2] + expand, bbox[3] + expand)
-                        state.add(_Element("path", bbox))
-                path_points = []
+                        segments = tuple(
+                            (p1[0], p1[1], p2[0], p2[1])
+                            for sub in path_subpaths
+                            for p1, p2 in zip(sub, sub[1:])
+                            if p1 != p2)
+                        if op in ("f", "F", "f*"):
+                            white = gfx.fill_white
+                        elif op in ("S", "s"):
+                            white = gfx.stroke_white
+                        else:  # fill + stroke
+                            white = gfx.fill_white and gfx.stroke_white
+                        state.add(_Element(
+                            "path", bbox, segments=segments,
+                            painted_white=white,
+                            line_width_pt=abs(gfx.line_width) * scale))
+                path_subpaths = []
+            elif op in ("g", "G") and operands:
+                # DeviceGray: 1 is white.
+                if op == "g":
+                    gfx.fill_white = float(operands[0]) >= 0.99
+                else:
+                    gfx.stroke_white = float(operands[0]) >= 0.99
+            elif op in ("rg", "RG") and len(operands) == 3:
+                white = all(float(v) >= 0.99 for v in operands)
+                if op == "rg":
+                    gfx.fill_white = white
+                else:
+                    gfx.stroke_white = white
+            elif op in ("k", "K") and len(operands) == 4:
+                white = all(float(v) <= 0.01 for v in operands)
+                if op == "k":
+                    gfx.fill_white = white
+                else:
+                    gfx.stroke_white = white
+            elif op in ("CS", "cs", "SC", "SCN", "sc", "scn"):
+                # Colour space we do not model: never assume white.
+                if op in ("cs", "sc", "scn"):
+                    gfx.fill_white = False
+                else:
+                    gfx.stroke_white = False
             elif op in ("W", "W*", "sh", "BI", "MP", "DP", "BMC", "BDC",
                         "EMC", "gs", "ri", "i", "J", "j", "M", "d",
-                        "CS", "cs", "SC", "SCN", "sc", "scn", "G", "g",
-                        "RG", "rg", "K", "k", "BX", "EX"):
+                        "BX", "EX"):
                 if op in ("W", "W*", "sh", "BI"):
                     # Clipping, shading, inline images: not modelled.
                     state.unmodelled += 1
@@ -503,20 +569,13 @@ def _do_xobject(state: _State, gfx: _Graphics, xobjects: Any, name: str,
         state.unmodelled += 1
 
 
-def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
-                          trim_box: tuple, trim_source: str,
-                          extent_box: tuple, rotation: int,
-                          user_unit: float, safe_margin_in: float,
-                          gutter_margin_in: float, bleed_in: float,
-                          bleed_edges: set, rule_basis: str,
-                          source_url: Optional[str] = None,
-                          source_checked: Optional[str] = None) -> tuple:
-    """Measure one page; return (detail dict, issue tuples).
+def collect_page_elements(page: Any, resources: Any) -> tuple:
+    """Collect painted elements for one page: (elements, status, stats).
 
-    Issue tuples are (code, severity, message, details); the caller adds
-    the page number. ``bleed_edges`` uses display-edge names
-    (left/right/top/bottom after /Rotate). Left-to-right book assumed:
-    odd pages are right-hand (gutter left), even pages left-hand.
+    Shared by the content-geometry check and page_checks.py (crop
+    marks, blank pages, white borders, single-sided pattern) so a page
+    is only parsed once when both run. Status is "ok", "unreadable" or
+    "resource_limit" (partial elements).
     """
     state = _State()
     status = "ok"
@@ -526,6 +585,29 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
         status = "resource_limit"
     except Exception:
         status = "unreadable"
+    return state.elements, status, state
+
+
+def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
+                          trim_box: tuple, trim_source: str,
+                          extent_box: tuple, rotation: int,
+                          user_unit: float, safe_margin_in: float,
+                          gutter_margin_in: float, bleed_in: float,
+                          bleed_edges: set, rule_basis: str,
+                          source_url: Optional[str] = None,
+                          source_checked: Optional[str] = None,
+                          collected: Optional[tuple] = None) -> tuple:
+    """Measure one page; return (detail dict, issue tuples).
+
+    Issue tuples are (code, severity, message, details); the caller adds
+    the page number. ``bleed_edges`` uses display-edge names
+    (left/right/top/bottom after /Rotate). Left-to-right book assumed:
+    odd pages are right-hand (gutter left), even pages left-hand.
+    """
+    if collected is not None:
+        _elements, status, state = collected
+    else:
+        _elements, status, state = collect_page_elements(page, resources)
 
     edge_map = _EDGE_MAP.get(rotation % 360, _EDGE_MAP[0])
     gutter_side = "left" if page_no % 2 == 1 else "right"

@@ -63,7 +63,20 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   mismatch plus missing BleedBox. (Since v0.2.0/v0.4.0 the KDP profile
   infers trim from bleed-inclusive interior pages for size and
   content-geometry checks, and gutter/safe margins are measured when
-  content geometry is enabled.) Blank-page and single-sided patterns
-  are not checked.
+  content geometry is enabled.)
+- **Page checks** (v0.5.0) reuse the geometry bounding boxes, so
+  they inherit its limits (no clipping/transparency/inline-image
+  modelling; white paint is recognised only for DeviceGray/RGB/CMYK
+  colour operators). Crop-mark detection needs thin axis-aligned
+  segments outside the trim near corners: marks drawn as filled
+  shapes, rotated, or inside the trim are missed, and decorative
+  corner ticks outside the trim can false-positive. The trim + 0.5 in
+  dimension pattern is a heuristic. White-border detection requires
+  substantial non-text art and a near-uniform frame, so intentional
+  white frames warn and art bleeding on some edges only is left to
+  `content_crosses_trim`. Blank means no visible paint inside the
+  trim (folio-only counts as blank; a page painted only through
+  unmodelled constructs can read as blank). Single-sided assumes
+  left-to-right leaves from `--single-sided-start`.
 - **Directory scans** do not follow symlinked subdirectories, and the
   same file passed twice is checked once.

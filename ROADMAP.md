@@ -3,6 +3,9 @@
 PrintGuard is an early MVP. Direction, in rough priority order:
 
 ## Near term
+- ~~Crop-mark / white-border detection, consecutive blank pages,
+  single-sided coloring pattern~~ shipped in v0.5.0. Follow-ups:
+  filled-shape crop marks, cover white-border geometry.
 - ~~Content-geometry check (content vs trim/safe/gutter)~~ shipped in
   v0.4.0. Follow-ups: clipping-path and inline-image modelling, cover
   safe-area geometry for `kdp-cover`, right-to-left pagination option.

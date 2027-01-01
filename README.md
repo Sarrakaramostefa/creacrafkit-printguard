@@ -35,6 +35,14 @@ anywhere, and no account or API key is needed.
   in mm (on by default for `kdp-paperback`; `--content-geometry` elsewhere).
   Full-bleed backgrounds are recognised; text crossing trim is an error,
   margin findings are warnings because text measurement is approximate.
+- **Page checks** — probable crop/trim marks at page corners (and the
+  trim + 0.5 in "crop marks + bleed" export size), a uniform white
+  frame short of the bleed edges, blank pages and consecutive blank
+  runs (KDP limits: 4 at beginning/middle, 10 at end, verified
+  2027-01-01), and an opt-in single-sided coloring pattern
+  (`--single-sided`: art alternating with blank verso; a
+  recommendation, not a KDP rule). On by default for
+  `kdp-paperback` and `coloring-book`.
 - **Batch mode** — check many files or a whole folder at once.
 - **Reports** — human-readable text, machine-readable JSON, standalone HTML.
 - **CI-friendly exit codes** — `0` pass, `1` check errors, `2` usage/input error.
@@ -71,7 +79,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.4.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.5.0 — profile: coloring-book
 Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
 
 [PASS] sample.pdf
@@ -115,7 +123,8 @@ Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
 `--bleed-in`, `--min-dpi`, `--max-file-size-mb`, `--max-pages`,
 `--strict-warnings`, `--content-geometry` / `--no-content-geometry`
 (content vs trim/safe/gutter; heuristic margins outside the KDP
-profile, labelled as such).
+profile, labelled as such), `--crop-marks`, `--blank-pages`,
+`--white-border`, `--single-sided` (each with a `--no-...` form).
 
 Encrypted PDF? Pass the password through an environment variable (never as a
 CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import geometry as geometry_mod
+from . import page_checks as page_checks_mod
 from .profiles import Profile
 
 POINTS_PER_INCH = 72.0
@@ -87,6 +88,8 @@ class FileReport:
     encrypted: bool = False
     page_count: Optional[int] = None
     pages: list[dict[str, Any]] = field(default_factory=list)
+    page_checks: dict[str, Any] = field(
+        default_factory=lambda: {"enabled": False})
     fonts: list[dict[str, Any]] = field(default_factory=list)
     images: list[dict[str, Any]] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
@@ -119,6 +122,7 @@ class FileReport:
             "encrypted": self.encrypted,
             "page_count": self.page_count,
             "pages": self.pages,
+            "page_checks": self.page_checks,
             "fonts": self.fonts,
             "images": self.images,
             "issue_counts": self.counts(),
@@ -770,6 +774,11 @@ def check_pdf(path: Path, profile: Profile,
     budget: dict[str, Any] = {"operations": 0, "forms": 0, "images": 0,
                               "exceeded": False}
     full_bleed_pages: list[int] = []
+    page_checks_enabled = bool(
+        profile.crop_mark_check or profile.blank_page_check
+        or profile.white_border_check or profile.single_sided)
+    page_check_details: list = []
+    dimension_pages: list = []
 
     for index, page in enumerate(pages):
         page_no = index + 1
@@ -794,6 +803,7 @@ def check_pdf(path: Path, profile: Profile,
             report.add("missing_mediabox", "error",
                        "Page has no MediaBox; its size cannot be determined.",
                        page=page_no)
+            page_check_details.append(None)
             continue
         media_w, media_h = media[2] - media[0], media[3] - media[1]
 
@@ -949,20 +959,80 @@ def check_pdf(path: Path, profile: Profile,
                                  placed, set(), budget=budget)
         report.images.extend(placed)
 
-        if profile.content_geometry:
+        if profile.content_geometry or page_checks_enabled:
             inputs = _geometry_inputs(
                 profile, page_no, report.page_count or len(pages), coords,
                 reference, size_source, eff_w, eff_h, rotation, user_unit,
                 tolerance_pt)
-            detail, geometry_issues = geometry_mod.analyze_page_geometry(
-                page, resources, page_no, rotation=rotation,
-                user_unit=user_unit, **inputs)
-            report.pages[-1]["content_geometry"] = detail
-            if detail["full_bleed_background"]:
-                full_bleed_pages.append(page_no)
-            for code, severity, message, details in geometry_issues:
-                report.add(code, severity, message, page=page_no,
-                           details=details)
+            collected = geometry_mod.collect_page_elements(
+                page, resources)
+            if profile.content_geometry:
+                detail, geometry_issues = (
+                    geometry_mod.analyze_page_geometry(
+                        page, resources, page_no, rotation=rotation,
+                        user_unit=user_unit, collected=collected,
+                        **inputs))
+                report.pages[-1]["content_geometry"] = detail
+                if detail["full_bleed_background"]:
+                    full_bleed_pages.append(page_no)
+                for code, severity, message, details in geometry_issues:
+                    report.add(code, severity, message, page=page_no,
+                               details=details)
+            if page_checks_enabled:
+                elements, status, _state = collected
+                assumed_trim = None
+                if (profile.trim_width_in is not None
+                        and inputs["trim_source"] in (
+                            "crop_box_proxy", "media_box_proxy")
+                        and eff_w / 72 - profile.trim_width_in >= 0.3
+                        and eff_h / 72 - profile.trim_height_in >= 0.3):
+                    # Page materially larger than trim with no TrimBox
+                    # and no recognised bleed pattern (e.g. a crop-
+                    # marks export): assume trim centred in the page
+                    # for crop-mark / white-border measurement.
+                    extent = inputs["extent_box"]
+                    trim_w_pt = profile.trim_width_in * 72 / user_unit
+                    trim_h_pt = profile.trim_height_in * 72 / user_unit
+                    if rotation in (90, 270):
+                        trim_w_pt, trim_h_pt = trim_h_pt, trim_w_pt
+                    inset_x = ((extent[2] - extent[0]) - trim_w_pt) / 2
+                    inset_y = ((extent[3] - extent[1]) - trim_h_pt) / 2
+                    if inset_x > 0 and inset_y > 0:
+                        assumed_trim = (
+                            extent[0] + inset_x, extent[1] + inset_y,
+                            extent[2] - inset_x, extent[3] - inset_y)
+                if (profile.crop_mark_check
+                        and profile.trim_width_in is not None
+                        and size_source != "trim_box"):
+                    tol_in = max(profile.tolerance_in, 0.03)
+                    if (abs(eff_w / 72
+                            - (profile.trim_width_in + 0.5)) <= tol_in
+                            and abs(eff_h / 72
+                                    - (profile.trim_height_in + 0.5))
+                            <= tol_in):
+                        dimension_pages.append({
+                            "page": page_no,
+                            "width_in": _round(eff_w / 72, 4),
+                            "height_in": _round(eff_h / 72, 4),
+                            "trim_width_in": profile.trim_width_in,
+                            "trim_height_in": profile.trim_height_in,
+                            "excess_width_in": _round(
+                                eff_w / 72 - profile.trim_width_in, 4),
+                            "excess_height_in": _round(
+                                eff_h / 72 - profile.trim_height_in, 4),
+                        })
+                page_detail = page_checks_mod.analyze_page(
+                    page_no, elements, status,
+                    trim_box=assumed_trim or inputs["trim_box"],
+                    extent_box=inputs["extent_box"],
+                    rotation=rotation, user_unit=user_unit,
+                    bleed_in=profile.bleed_in,
+                    bleed_edges=inputs["bleed_edges"],
+                    crop_check=profile.crop_mark_check,
+                    white_check=profile.white_border_check,
+                    assumed_trim_box=assumed_trim)
+                page_check_details.append(page_detail)
+                report.pages[-1]["page_checks"] = page_detail
 
     if full_bleed_pages:
         report.add(
@@ -971,6 +1041,21 @@ def check_pdf(path: Path, profile: Profile,
             f"{len(full_bleed_pages)} page(s); treated as intended and "
             "exempt from safe-margin findings.",
             details={"pages": full_bleed_pages})
+
+    if page_checks_enabled:
+        summary, page_issues = page_checks_mod.finalize(
+            page_check_details, len(pages), provider=profile.provider,
+            crop_check=profile.crop_mark_check,
+            blank_check=profile.blank_page_check,
+            white_check=(profile.white_border_check
+                         and profile.bleed_in > 0),
+            single_sided=profile.single_sided,
+            single_sided_start=profile.single_sided_start_page,
+            dimension_pages=dimension_pages)
+        report.page_checks = summary
+        for code, severity, message, page_no, details in page_issues:
+            report.add(code, severity, message, page=page_no,
+                       details=details)
 
     if budget["exceeded"]:
         report.add(

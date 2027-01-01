@@ -114,3 +114,47 @@ bleed edge are clean bleed and exempt on that edge. Margin findings
 are warnings because measurement is approximate (see
 [limitations.md](limitations.md)); only text crossing the trim edge
 itself is an error.
+
+## Page checks (v0.5.0)
+
+Crop marks, white borders, blank-page runs and the single-sided
+coloring pattern, measured from the same painted-element bounding
+boxes as content geometry. Per-page detail is in the JSON report
+under `pages[].page_checks`; the aggregate (blank list, runs, crop /
+white-border page lists, single-sided art pages and breaks) is under
+the file's `page_checks`. On by default for `kdp-paperback` and
+`coloring-book`; opt in elsewhere with `--crop-marks`,
+`--blank-pages`, `--white-border`, `--single-sided` (each has a
+`--no-...` form). White-border only runs on profiles that expect
+bleed.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `crop_marks_detected` | error/warning | Thin line segments outside the trim at >= 2 page corners (error only for strong evidence on `kdp-paperback`) |
+| `crop_marks_suspected_dimension` | warning | Page size is trim + 0.5 in in both dimensions: probable "crop marks + bleed" export (heuristic) |
+| `white_border_suspected` | warning | Substantial art stops short of every bleed edge with a near-uniform white frame; gaps per edge in mm |
+| `too_many_consecutive_blank_pages` | error/warning | Blank run over the limit (error on `kdp-paperback`) |
+| `blank_pages_summary` | info | Blank page list and longest run |
+| `single_sided_pattern_break` | warning | Art on both sides of a leaf under `--single-sided` |
+| `single_sided_pattern_ok` | info | Alternating art/blank pattern holds |
+| `single_sided_pattern_unconfirmed` | info | Fewer than two art pages measured |
+
+Rule basis, verified 2027-01-01 against KDP's official help
+(<https://kdp.amazon.com/en_US/help/topic/G202145060> and
+<https://kdp.amazon.com/en_US/help/topic/G201834260/>): submitted
+files should not contain crop marks, trim marks or printer's marks;
+no more than 4 consecutive blank pages at the beginning or middle of
+a manuscript file and/or 10 at the end; bleed content extends
+0.125 in past the trim line on the top, bottom and outside edges to
+prevent a white border after trimming. Source and check date are
+reported in every finding. Detection is heuristic (bounding boxes,
+not a renderer): a page is blank when no visible element paints
+inside the trim -- invisible, whitespace-only and white-painted
+elements do not count, and a folio-only page counts as blank. The
+trim + 0.5 in dimension pattern (about 0.25 in added on every side,
+as in a Canva PDF Print export with crop marks and bleed) and the
+single-sided coloring pattern (art page alternating with a blank
+verso so markers do not bleed through; `--single-sided-start PAGE`
+skips front matter) are heuristics/recommendations, labelled as
+such -- not KDP rules. An intentional white frame around art will
+trigger `white_border_suspected`; ignore it in that case.
