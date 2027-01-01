@@ -756,13 +756,17 @@ def check_pdf(path: Path, profile: Profile,
         )
 
     try:
-        pages = list(reader.pages)
+        report.page_count = len(reader.pages)
+        # Do not construct a second, unbounded list of all page objects.
+        # pypdf may still flatten its page tree internally when counting;
+        # this is a cooperative limit, not a memory sandbox.
+        pages = [reader.pages[i] for i in
+                 range(min(report.page_count, profile.max_pages))]
     except Exception:
         report.add("corrupt_pdf", "error",
                    "PDF page tree could not be read; the file appears corrupt.")
         return report
 
-    report.page_count = len(pages)
     if report.page_count == 0:
         report.add("no_pages", "error", "PDF contains no pages.")
         return report
@@ -775,7 +779,6 @@ def check_pdf(path: Path, profile: Profile,
             details={"page_count": report.page_count,
                      "limit": profile.max_pages},
         )
-        pages = pages[:profile.max_pages]
 
     # Provider page-count rules (KDP paperback min 24, hardcover
     # 75-550, IngramSpark min 18; even count where required).
@@ -1306,7 +1309,7 @@ def check_pdf(path: Path, profile: Profile,
                        f"Expected KDP cover: {expected['cover_width_in']:g} x "
                        f"{expected['cover_height_in']:g} in "
                        f"(spine {expected['spine_width_in']:g} in, "
-                       f"{profile.page_count} pages, {profile.paper} paper).",
+                       f"{expected['page_count']} printed pages, {profile.paper} paper).",
                        details=expected)
             if page_sizes:
                 w_in, h_in = page_sizes[0][0] / 72, page_sizes[0][1] / 72
@@ -1319,11 +1322,11 @@ def check_pdf(path: Path, profile: Profile,
                                f"{profile.page_count} pages on "
                                f"{profile.paper} paper.",
                                page=1, details=expected)
-            if profile.spine_text and profile.page_count < SPINE_TEXT_MIN_PAGES:
+            if profile.spine_text and not expected["spine_text_allowed"]:
                 report.add("kdp_spine_text_not_allowed", "error",
                            f"Spine text requires at least "
-                           f"{SPINE_TEXT_MIN_PAGES} pages; this book has "
-                           f"{profile.page_count}.",
+                           f"{SPINE_TEXT_MIN_PAGES} printed pages; this book has "
+                           f"{expected['page_count']}.",
                            details=expected)
 
     if profile.provider in ("kdp-hardcover-cover", "ingramspark-cover"):

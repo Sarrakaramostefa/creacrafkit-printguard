@@ -10,6 +10,8 @@ printguard spine --pages N [--paper NAME] [--trim WxH] [--binding paperback|hard
 printguard --version
 ```
 
+`spine` and `kdp-cover` round odd manuscript page counts up to an even printed count. Published paperback paper/trim limits are checked for known kdp.amazon.com trim sizes; other sizes receive only global paper bounds. The JSON spine report includes requested and printed counts and whether trim-specific limits are verified. Confirm all configurations with KDP's official calculator.
+
 `check` accepts PDF files and directories. Directories are scanned for
 PDF files (extension match is case-insensitive; add `--recursive` for
 subfolders — symlinked subdirectories are not followed). The same file
@@ -40,7 +42,7 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--single-sided-start PAGE` | First art page of the single-sided pattern (skip front matter) |
 | `--color-check` / `--no-color-check` | Color-space inventory, transparency/overprint, small-text/thin-line warnings (default on for `kdp-paperback`, `kdp-cover`, `kdp-hardcover(-cover)`, `ingramspark(-cover)`, `coloring-book`) |
 | `--page-count N` | Interior page count for cover checks (KDP paperback spine, IngramSpark spine text) |
-| `--spine-text` | Cover has spine text (KDP paperback ≥79 pp; IngramSpark paperback ≥48 pp; KDP hardcover unverified) |
+| `--spine-text` | Cover has spine text (KDP paperback ≥80 printed pp after rounding; IngramSpark paperback ≥48 pp; KDP hardcover unverified) |
 | `--paper NAME` | KDP paperback paper factor: white, cream, groundwood, standard-color, premium-color |
 | `--min-font-pt PT` | Small-text threshold (default 7; `0` disables; setting it enables the color check) |
 | `--min-line-pt PT` | Thin-line threshold (default 0.75; `0` disables; setting it enables the color check) |

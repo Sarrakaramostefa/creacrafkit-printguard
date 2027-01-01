@@ -13,6 +13,7 @@ Exit codes (stable, intended for CI):
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
 import sys
@@ -43,8 +44,8 @@ def parse_trim(value: str) -> tuple[float, float]:
     width, height = float(match.group(1)), float(match.group(2))
     if (match.group(3) or "in").lower() == "mm":
         width, height = width / 25.4, height / 25.4
-    if width <= 0 or height <= 0:
-        raise argparse.ArgumentTypeError("trim size must be positive")
+    if not all(math.isfinite(v) and v > 0 for v in (width, height)):
+        raise argparse.ArgumentTypeError("trim size must be finite and positive")
     return width, height
 
 
@@ -610,19 +611,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return EXIT_USAGE
-        result["gutter_margin_in"] = gutter_margin_in(args.pages)
+        result["gutter_margin_in"] = gutter_margin_in(result["page_count"])
         if args.format == "json":
             import json
             print(json.dumps(result, indent=2))
         else:
             print(f"Spine: {result['spine_width_in']:g} in "
-                  f"({result['spine_width_mm']:g} mm) for {args.pages} pages "
+                  f"({result['spine_width_mm']:g} mm) for {result['page_count']} printed pages "
                   f"on {args.paper} paper")
+            if result["requested_page_count"] != result["page_count"]:
+                print(f"Requested pages: {result['requested_page_count']} "
+                      "(rounded up to an even count)")
+            if not result["page_count_limits_verified_for_trim"]:
+                print("Note: trim-specific page limits not verified; "
+                      "confirm with KDP's calculator.")
             print(f"Full cover: {result['cover_width_in']:g} x "
                   f"{result['cover_height_in']:g} in "
                   f"({result['cover_width_mm']:g} x {result['cover_height_mm']:g} mm)")
             print(f"Spine text allowed: {result['spine_text_allowed']} "
-                  f"(needs >= 79 pages, 0.0625 in clearance each side)")
+                  f"(needs >= 80 printed pages, 0.0625 in clearance each side)")
             print(f"Gutter margin: {result['gutter_margin_in']} in")
             print(f"Source: {result['source_url']} "
                   f"(checked {result['source_checked']})")
@@ -671,8 +678,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.bleed_in is not None:
         profile.bleed_in = args.bleed_in
     if args.min_dpi is not None:
-        if args.min_dpi < 0:
-            print("error: --min-dpi must not be negative "
+        if not math.isfinite(args.min_dpi) or args.min_dpi < 0:
+            print("error: --min-dpi must be finite and nonnegative "
                   "(use 0 to disable the DPI check)", file=sys.stderr)
             return EXIT_USAGE
         profile.min_image_dpi = args.min_dpi if args.min_dpi > 0 else None
@@ -705,8 +712,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                        ("--min-line-pt", "min_line_pt")):
         value = getattr(args, dest)
         if value is not None:
-            if value < 0:
-                print(f"error: {flag} must not be negative "
+            if not math.isfinite(value) or value < 0:
+                print(f"error: {flag} must be finite and nonnegative "
                       "(use 0 to disable)", file=sys.stderr)
                 return EXIT_USAGE
             setattr(profile, dest, value if value > 0 else None)

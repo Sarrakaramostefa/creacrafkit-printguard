@@ -110,6 +110,7 @@ Hardcover rules verified 2027-01-01:
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 KDP_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6"
@@ -152,7 +153,7 @@ KDP_HARDCOVER_SOURCE_URL = (
     "https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B")
 KDP_HARDCOVER_COVER_SOURCE_URL = (
     "https://kdp.amazon.com/help?topicId=GDTKFJPNQCBTMRV6")
-SPINE_TEXT_MIN_PAGES = 79
+SPINE_TEXT_MIN_PAGES = 80  # final printed count: more than 79
 SPINE_TEXT_CLEARANCE_IN = 0.0625
 
 # (max_pages_in_band, inside/gutter margin in inches)
@@ -172,6 +173,71 @@ PAPER_FACTORS = {
     "standard-color": 0.002252,   # standard color, white paper
     "premium-color": 0.002347,    # premium color, white paper
 }
+
+
+# Published paperback limits on kdp.amazon.com; custom and regional trim
+# sizes may differ. Do not infer a provider-specific limit for unknown trim.
+# Tuple order: white, cream, groundwood, standard-color, premium-color.
+_PAPER_ORDER = tuple(PAPER_FACTORS)
+_GLOBAL_MAX = (828, 776, 812, 600, 828)
+_TRIM_MAX_OVERRIDES = {
+    (8.25, 6.0): (800, 750, 784, 600, 800),
+    (8.25, 8.25): (800, 750, 784, 600, 800),
+    (8.5, 8.5): (590, 550, 578, 600, 590),
+    (8.5, 11.0): (590, 550, 578, 600, 590),
+    (8.27, 11.69): (780, 730, 764, None, 590),
+}
+_STANDARD_TRIMS = (
+    (5.0, 8.0), (5.06, 7.81), (5.25, 8.0), (5.5, 8.5),
+    (6.0, 9.0), (6.14, 9.21), (6.69, 9.61), (7.0, 10.0),
+    (7.44, 9.69), (7.5, 9.25), (8.0, 10.0),
+)
+
+
+def _positive_dimensions(width: float, height: float) -> None:
+    for value in (width, height):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("dimensions must be finite positive numbers")
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("dimensions must be finite positive numbers")
+
+
+def paperback_page_limits(paper: str, trim: Optional[tuple[float, float]] = None
+                          ) -> tuple[int, Optional[int], bool]:
+    """Return min, max (None if unavailable), and whether trim is verified.
+
+    Match the published inch sizes to within 0.005 in for rounded metric
+    input. Unknown trim sizes receive only global paper bounds, not a
+    claim of provider acceptance. Table is for kdp.amazon.com, not Japan.
+    """
+    if paper not in PAPER_FACTORS:
+        raise ValueError(
+            f"unknown paper '{paper}' (known: {', '.join(sorted(PAPER_FACTORS))})")
+    idx = _PAPER_ORDER.index(paper)
+    minimum = 72 if paper == "standard-color" else MIN_PAGES
+    if trim is not None:
+        _positive_dimensions(*trim)
+        for size in (*_STANDARD_TRIMS, *_TRIM_MAX_OVERRIDES):
+            if all(abs(a - b) <= 0.005 for a, b in zip(trim, size)):
+                maxima = _TRIM_MAX_OVERRIDES.get(size, _GLOBAL_MAX)
+                return minimum, maxima[idx], True
+    return minimum, _GLOBAL_MAX[idx], False
+
+
+def printed_page_count(page_count: int, paper: str = "white",
+                       trim: Optional[tuple[float, float]] = None) -> int:
+    """Validate a paperback count and round up to KDP's even print count."""
+    if isinstance(page_count, bool) or not isinstance(page_count, int):
+        raise ValueError("page_count must be an integer")
+    minimum, maximum, verified = paperback_page_limits(paper, trim)
+    if maximum is None:
+        raise ValueError(f"{paper} is unavailable for this KDP trim size")
+    final = page_count + page_count % 2
+    if page_count < minimum or final > maximum:
+        basis = "for this trim/paper" if verified else "for this paper (global bounds)"
+        raise ValueError(
+            f"page_count must be {minimum}-{maximum} {basis}; got {page_count}")
+    return final
 
 
 def gutter_margin_in(page_count: int) -> Optional[float]:
@@ -196,6 +262,7 @@ def interior_page_size_in(trim_width_in: float, trim_height_in: float,
     Interior bleed is on three edges only (top, bottom, outside); the
     inside/gutter edge has no bleed.
     """
+    _positive_dimensions(trim_width_in, trim_height_in)
     if not with_bleed:
         return trim_width_in, trim_height_in
     return trim_width_in + BLEED_IN, trim_height_in + 2 * BLEED_IN
@@ -204,28 +271,32 @@ def interior_page_size_in(trim_width_in: float, trim_height_in: float,
 def infer_trim_in(page_width_in: float, page_height_in: float,
                   with_bleed: bool = True) -> tuple[float, float]:
     """Infer trim size from a bleed-inclusive interior page size."""
+    _positive_dimensions(page_width_in, page_height_in)
     if not with_bleed:
         return page_width_in, page_height_in
-    return page_width_in - BLEED_IN, page_height_in - 2 * BLEED_IN
+    width, height = page_width_in - BLEED_IN, page_height_in - 2 * BLEED_IN
+    _positive_dimensions(width, height)
+    return width, height
 
 
 def spine_width_in(page_count: int, paper: str = "white") -> float:
-    """Spine width = page count x paper factor (KDP rounds pages up to
-    an even number; callers should pass the final even count)."""
-    if paper not in PAPER_FACTORS:
-        raise ValueError(
-            f"unknown paper '{paper}' (known: {', '.join(sorted(PAPER_FACTORS))})")
-    if page_count <= 0:
-        raise ValueError("page_count must be positive")
-    return page_count * PAPER_FACTORS[paper]
+    """Spine width using KDP's final even count and global paper bounds."""
+    final = printed_page_count(page_count, paper)
+    return final * PAPER_FACTORS[paper]
 
 
 def full_cover_size_in(trim_width_in: float, trim_height_in: float,
                        page_count: int, paper: str = "white") -> dict:
     """Full wraparound cover size including bleed on all outer edges."""
-    spine = spine_width_in(page_count, paper)
+    _positive_dimensions(trim_width_in, trim_height_in)
+    trim = (trim_width_in, trim_height_in)
+    final_count = printed_page_count(page_count, paper, trim)
+    minimum, maximum, verified = paperback_page_limits(paper, trim)
+    spine = final_count * PAPER_FACTORS[paper]
     width = 2 * BLEED_IN + 2 * trim_width_in + spine
     height = trim_height_in + 2 * BLEED_IN
+    _positive_dimensions(width, height)
+    _positive_dimensions(width * 25.4, height * 25.4)
     return {
         "spine_width_in": round(spine, 4),
         "spine_width_mm": round(spine * 25.4, 2),
@@ -233,10 +304,14 @@ def full_cover_size_in(trim_width_in: float, trim_height_in: float,
         "cover_height_in": round(height, 4),
         "cover_width_mm": round(width * 25.4, 2),
         "cover_height_mm": round(height * 25.4, 2),
-        "spine_text_allowed": page_count >= SPINE_TEXT_MIN_PAGES,
+        "spine_text_allowed": final_count >= SPINE_TEXT_MIN_PAGES,
         "spine_text_clearance_in": SPINE_TEXT_CLEARANCE_IN,
         "paper": paper,
-        "page_count": page_count,
+        "page_count": final_count,
+        "requested_page_count": page_count,
+        "page_count_min": minimum,
+        "page_count_max": maximum,
+        "page_count_limits_verified_for_trim": verified,
         "source_url": KDP_SOURCE_URL,
         "source_checked": KDP_SOURCE_CHECKED,
     }

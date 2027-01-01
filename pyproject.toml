@@ -33,8 +33,11 @@ classifiers = [
 # memory-exhaustion advisories for crafted PDFs, so do not allow them on
 # Python 3.10+. pypdf 7.x dropped Python 3.9, so 3.9 stays on the last
 # 3.9-compatible line (6.21.4); treat Python 3.10+ as the safer runtime.
-# One advisory (GHSA-rvrg-hgq3-7xhv) is only fixed in the then-unreleased
-# pypdf 7.5.0, so raise this floor again when that ships.
+# GHSA-rvrg-hgq3-7xhv: consult the upstream advisory directly for
+# current affected/patched versions. Retain the 7.4.2 floor until the
+# complete dependency audit is reviewed; this is not a safety guarantee.
+# Python 3.9 and 3.10 are legacy, end-of-life runtimes; prefer 3.11+.
+# https://github.com/py-pdf/pypdf/security/advisories/GHSA-rvrg-hgq3-7xhv
 dependencies = [
     "pypdf>=7.4.2; python_version >= '3.10'",
     "pypdf>=6.21.4; python_version < '3.10'",

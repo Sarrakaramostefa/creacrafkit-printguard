@@ -99,11 +99,19 @@ class TestBatchAndFormats(CliTestCase):
         self.assertEqual(file_entry["images"][0]["effective_dpi"], 300.0)
 
     def test_html_report_escapes_filename(self):
-        path = make_pdf(self.dir / "<script>alert(1).pdf", [{}])
-        code, out, _ = self.run_cli(["check", "--format", "html", str(path)])
-        self.assertEqual(code, 0)
+        # Windows does not permit angle brackets in filenames. Exercise
+        # the same untrusted report field on every platform.
+        from printguard.checker import FileReport
+        from printguard.report import render_html
+        report = FileReport(file="<script>alert(1).pdf")
+        out = render_html([report], load_profile("generic"))
         self.assertNotIn("<script>alert(1)", out)
         self.assertIn("&lt;script&gt;alert(1)", out)
+        # Also verify the real CLI path with a portable Unicode filename.
+        path = make_pdf(self.dir / "café & book.pdf", [{}])
+        code, out, _ = self.run_cli(["check", "--format", "html", str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn("café &amp; book.pdf", out)
 
     def test_output_file(self):
         path = make_pdf(self.dir / "ok.pdf", [{}])

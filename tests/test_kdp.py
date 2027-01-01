@@ -104,3 +104,71 @@ def test_spine_cli(capsys):
     out = capsys.readouterr().out
     assert "0.75" in out and "13 x 9.25" in out
     assert main(["spine", "--pages", "300", "--paper", "nope"]) == 2
+
+
+# Independent audit regression cases: invalid inputs, odd print count,
+# square-book trim bounds, CLI non-finite thresholds and cover validation.
+@pytest.mark.parametrize("pages", [1, 23, 829, 100.5, True, float("nan"),
+                                  float("inf")])
+def test_spine_rejects_invalid_counts(pages):
+    with pytest.raises(ValueError):
+        spine_width_in(pages)
+
+
+@pytest.mark.parametrize("dimension", [-1, 0, float("nan"), float("inf")])
+def test_cover_rejects_invalid_dimensions(dimension):
+    with pytest.raises(ValueError):
+        full_cover_size_in(dimension, 8.5, 100)
+    with pytest.raises(ValueError):
+        full_cover_size_in(8.5, dimension, 100)
+
+
+def test_odd_count_uses_final_print_count():
+    cover = full_cover_size_in(8.5, 8.5, 101)
+    assert cover["requested_page_count"] == 101
+    assert cover["page_count"] == 102
+    assert cover["spine_width_in"] == pytest.approx(0.2297)
+    assert cover["cover_width_in"] == pytest.approx(17.4797)
+    assert spine_width_in(101) == pytest.approx(102 * 0.002252)
+    assert not full_cover_size_in(6, 9, 78)["spine_text_allowed"]
+    assert full_cover_size_in(6, 9, 79)["spine_text_allowed"]
+
+
+@pytest.mark.parametrize("paper,maximum", [("white", 590), ("cream", 550),
+    ("groundwood", 578), ("standard-color", 600), ("premium-color", 590)])
+def test_square_trim_paper_bounds(paper, maximum):
+    assert full_cover_size_in(8.5, 8.5, maximum, paper)["page_count"] == maximum
+    with pytest.raises(ValueError):
+        full_cover_size_in(8.5, 8.5, maximum + 1, paper)
+
+
+def test_unavailable_paper_and_unknown_trim():
+    with pytest.raises(ValueError):
+        full_cover_size_in(8.27, 11.69, 100, "standard-color")
+    with pytest.raises(ValueError):
+        full_cover_size_in(6, 9, 50, "standard-color")
+    assert not full_cover_size_in(7.25, 9.25, 100)[
+        "page_count_limits_verified_for_trim"]
+
+
+def test_spine_cli_rounding_and_invalid_count(capsys):
+    import json
+    assert main(["spine", "--trim", "8.5x8.5", "--pages", "101",
+                 "--format", "json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["page_count"] == 102
+    assert result["gutter_margin_in"] == 0.375
+    assert main(["spine", "--trim", "8.5x8.5", "--pages", "591"]) == 2
+
+
+@pytest.mark.parametrize("flag", ["--min-dpi", "--min-font-pt", "--min-line-pt"])
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_nonfinite_cli_thresholds_rejected(flag, value, capsys):
+    assert main(["check", flag + "=" + value, "not-needed.pdf"]) == 2
+    assert "finite" in capsys.readouterr().err
+
+
+def test_cover_profile_rejects_out_of_range_before_processing(capsys):
+    assert main(["check", "--profile", "kdp-cover", "--trim", "8.5x8.5",
+                 "--page-count", "591", "not-needed.pdf"]) == 2
+    assert "page_count must be" in capsys.readouterr().err

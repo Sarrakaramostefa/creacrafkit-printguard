@@ -112,7 +112,7 @@ runs:
           exit 2
         fi
         set +e
-        printguard "${args[@]}" "${file_args[@]}"
+        printguard "${args[@]}" -- "${file_args[@]}"
         code=$?
         set -e
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"

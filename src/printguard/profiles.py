@@ -173,6 +173,16 @@ class Profile:
         if self.paper not in PAPER_FACTORS:
             raise ProfileError(
                 f"paper must be one of: {', '.join(sorted(PAPER_FACTORS))}")
+        if self.provider == "kdp-cover" and self.page_count is not None:
+            from .kdp import full_cover_size_in, printed_page_count
+            try:
+                if self.trim_width_in is not None:
+                    full_cover_size_in(self.trim_width_in, self.trim_height_in,
+                                       self.page_count, self.paper)
+                else:
+                    printed_page_count(self.page_count, self.paper)
+            except ValueError as exc:
+                raise ProfileError(str(exc)) from exc
         return self
 
     def to_dict(self) -> dict[str, Any]:
