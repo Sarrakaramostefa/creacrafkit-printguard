@@ -142,3 +142,19 @@ def test_pypi_publishing_doc_has_trusted_publishing_and_blockers():
 
 def test_action_terminates_options_before_file_paths():
     assert 'printguard "${args[@]}" -- "${file_args[@]}"' in _read("action.yml")
+
+
+def test_publish_checks_tag_and_tests_before_build():
+    text = _read(".github/workflows/publish.yml")
+    assert "startsWith(github.ref, 'refs/tags/v')" in text
+    assert 'GITHUB_REF_NAME' in text
+    assert 'python -m pytest -q' in text
+    assert text.index('python -m pytest -q') < text.index('python -m build')
+    assert 'twine check --strict' in text
+
+
+def test_ci_validates_clean_wheel():
+    text = _read(".github/workflows/ci.yml")
+    for token in ("python -m build", "twine check --strict",
+                  "python -m venv", "dist/*.whl", "printguard\" --version"):
+        assert token in text

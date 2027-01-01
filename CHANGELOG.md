@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
 ### Added
 - Bounded read-only inventory of declared PDF interactive features and document-info PDF/X declarations; explicitly report incomplete scans. No actions executed, links fetched or attachments extracted.
 - KDP interior page-count/paper/trim eligibility for paperback and the five official hardcover sizes (US table checked 2027-01-01).
@@ -13,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Apply page-count cap before allocating a secondary page list in the fix path, including output re-check.
 
-### Fixed
 - Keep hostile-name report escaping tests portable across Linux, Windows and macOS; exercise raw invalid-byte filenames end-to-end on Linux.
 - Avoid creating an unbounded secondary list of PDF pages before applying the inspection cap; pypdf parsing remains cooperative, not sandboxed.
 - Clarify legacy runtime and dependency-security limitations.
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Separate GitHub Action file paths from CLI options; correct the pypdf advisory reference without weakening the dependency floor.
 
 ### Changed
+- Build and validate distribution packages in CI, smoke-test a clean wheel installation, and require the release tag to match package metadata before publishing.
 - CI adds Windows, macOS and Python 3.13 coverage, read-only repository permissions and job timeouts.
 
 ## [0.10.0] - 2027-01-01
