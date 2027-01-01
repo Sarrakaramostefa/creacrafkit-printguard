@@ -46,8 +46,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
-visual = ["pypdfium2>=5.16,<6", "Pillow>=12,<13"]
-coloring = ["pypdfium2>=5.16,<6", "Pillow>=12,<13", "numpy>=1.26,<3", "scipy>=1.13,<2"]
+# Pillow 13.0.0 fixes published critical/high advisories in earlier releases.
+visual = ["pypdfium2>=5.16.1,<6", "Pillow>=13.0.0,<14"]
+coloring = ["pypdfium2>=5.16.1,<6", "Pillow>=13.0.0,<14", "numpy>=1.26,<3", "scipy>=1.13,<2"]
 
 [project.scripts]
 printguard = "printguard.cli:main"

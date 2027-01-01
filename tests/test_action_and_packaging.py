@@ -158,3 +158,9 @@ def test_ci_validates_clean_wheel():
     for token in ("python -m build", "twine check --strict",
                   "python -m venv", "dist/*.whl", "printguard\" --version"):
         assert token in text
+
+
+def test_visual_dependency_security_floor():
+    text = _read("pyproject.toml")
+    assert text.count("Pillow>=13.0.0,<14") == 2
+    assert "Pillow>=12" not in text

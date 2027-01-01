@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Require patched Pillow 13.x for visual/coloring extras, refuse unsupported Pillow versions before rendering, and document the upstream advisories without claiming their exploitability through PrintGuard. Add regression tests and update the license reference.
+
 ### Added
 - Optional experimental coloring geometry: enclosed/tiny regions, gap sensitivity, local ink thickness, density grid and bounded aligned thumbnail overlap. Synthetic geometry tests; no claim of semantic art quality.
 

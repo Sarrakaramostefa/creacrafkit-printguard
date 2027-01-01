@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +22,11 @@ MAX_PAGE_PIXELS = 16_000_000
 BLANK_THRESHOLD = 0.001
 COLOR_THRESHOLD = 0.001
 DEFAULT_TOTAL_PIXELS = 250_000_000
+
+
+def _supported_pillow_version(version_string):
+    # Match the tested dependency range and reject prereleases/dev builds.
+    return bool(re.fullmatch(r"13\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?", version_string))
 
 
 def validate_config(config):
@@ -123,11 +129,15 @@ def scan_visual(path, config):
     except OSError:
         return _fail(result, "visual_input_unreadable", "Cannot read input.")
     try:
+        from importlib.metadata import version
+        pillow_version = version("Pillow")
+        if not _supported_pillow_version(pillow_version):
+            return _fail(result, "visual_pillow_version_unsupported",
+                         "Use a tested, patched Pillow 13.x release (install the visual/coloring extra).")
         import pypdfium2 as pdfium
         from PIL import Image  # ensure the optional adapter is available
-        from importlib.metadata import version
         result["renderer"] = {"pypdfium2": version("pypdfium2"),
-                              "Pillow": version("Pillow")}
+                              "Pillow": pillow_version}
     except ImportError:
         return _fail(result, "visual_dependencies_missing",
                      "Install the optional extra: pip install creacrafkit-printguard[visual]")

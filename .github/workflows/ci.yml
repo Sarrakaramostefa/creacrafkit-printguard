@@ -41,7 +41,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-      - name: Install optional visual renderer from wheels
+      - name: Install optional visual and coloring dependencies from wheels
         if: matrix.python-version == '3.12'
         run: python -m pip install --only-binary=pypdfium2,Pillow,numpy,scipy ".[coloring]"
       - name: Run tests (pytest)
