@@ -43,6 +43,8 @@ def test_spine_factors():
     assert spine_width_in(300, "white") == pytest.approx(0.6756)
     assert spine_width_in(300, "cream") == pytest.approx(0.75)
     assert spine_width_in(300, "premium-color") == pytest.approx(0.7041)
+    assert spine_width_in(300, "groundwood") == pytest.approx(0.705)
+    assert spine_width_in(300, "standard-color") == pytest.approx(0.6756)
     with pytest.raises(ValueError):
         spine_width_in(100, "cardboard")
 

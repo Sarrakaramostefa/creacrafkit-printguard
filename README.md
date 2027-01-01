@@ -66,7 +66,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.1.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.2.0 — profile: coloring-book
 Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
 
 [PASS] sample.pdf
