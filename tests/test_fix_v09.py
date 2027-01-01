@@ -94,7 +94,7 @@ class TestVersionAndModes(FixTestCase):
             main(["--version"])
         self.assertEqual(ctx.exception.code, 0)
         self.assertEqual(out.getvalue().strip(),
-                         f"CreaCrafKit PrintGuard {__version__}")
+                         f"printguard {__version__}")
 
     def test_modes(self):
         self.assertEqual(fix_mode(load_profile("kdp-paperback")),
