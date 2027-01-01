@@ -13,6 +13,11 @@ print provider.
 PrintGuard runs entirely on your machine. Your files are never uploaded
 anywhere, and no account or API key is needed.
 
+The document-feature inventory flags declared scripts, external actions,
+attachments, interactive forms/media, and PDF/X document-info declarations.
+It never executes actions or extracts attachments; this is not a malware scan
+or a PDF/X conformance certification.
+
 > ⚠️ PrintGuard is a generic preflight helper. It is not affiliated with
 > Amazon KDP or any other print provider, and a passing report does **not**
 > guarantee that a provider will accept your file. Always check your

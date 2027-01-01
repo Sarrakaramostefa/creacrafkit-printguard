@@ -506,17 +506,22 @@ def fix_pdf(input_path: Path, output_path: Optional[Path],
             "not carried over)")
 
     try:
+        page_count = len(reader.pages)
+    except Exception as exc:
+        raise FixError("PDF page tree could not be read; the file "
+                       "appears corrupt") from exc
+    if not page_count:
+        raise FixError("PDF contains no pages")
+    if page_count > profile.max_pages:
+        raise FixError(
+            f"PDF has {page_count} pages, above the configured limit "
+            f"of {profile.max_pages}; raise --max-pages if this file "
+            "is trusted (fix never silently processes only some pages)")
+    try:
         pages = list(reader.pages)
     except Exception as exc:
         raise FixError("PDF page tree could not be read; the file "
                        "appears corrupt") from exc
-    if not pages:
-        raise FixError("PDF contains no pages")
-    if len(pages) > profile.max_pages:
-        raise FixError(
-            f"PDF has {len(pages)} pages, above the configured limit "
-            f"of {profile.max_pages}; raise --max-pages if this file "
-            "is trusted (fix never silently processes only some pages)")
 
     mode = fix_mode(profile)
     trim_w, trim_h, trim_source = _effective_trim(profile)
@@ -757,18 +762,18 @@ def fix_pdf(input_path: Path, output_path: Optional[Path],
         # metadata, and re-check without fatal structural errors.
         try:
             verify = PdfReader(str(tmp_path), strict=False)
-            verify_pages = list(verify.pages)
+            verify_count = len(verify.pages)
         except Exception as exc:
             raise FixError("written copy could not be re-opened; "
                            "no output was produced") from exc
         if verify.is_encrypted:
             raise FixError("written copy is unexpectedly encrypted; "
                            "no output was produced")
-        if len(verify_pages) != len(pages):
+        if verify_count != len(pages):
             raise FixError("written copy has a different page count; "
                            "no output was produced")
         if not options.no_boxes:
-            for verify_page, plan in zip(verify_pages, page_plans):
+            for verify_page, plan in zip(verify.pages, page_plans):
                 for key, name in (("trim_box_pt", "/TrimBox"),
                                   ("bleed_box_pt", "/BleedBox")):
                     actual = _round_box(_box_coords(verify_page, name))

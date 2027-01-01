@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Bounded read-only inventory of declared PDF interactive features and document-info PDF/X declarations; explicitly report incomplete scans. No actions executed, links fetched or attachments extracted.
+- KDP interior page-count/paper/trim eligibility for paperback and the five official hardcover sizes (US table checked 2027-01-01).
+
+### Fixed
+- Apply page-count cap before allocating a secondary page list in the fix path, including output re-check.
+
 ### Fixed
 - Keep hostile-name report escaping tests portable across Linux, Windows and macOS; exercise raw invalid-byte filenames end-to-end on Linux.
 - Avoid creating an unbounded secondary list of PDF pages before applying the inspection cap; pypdf parsing remains cooperative, not sandboxed.

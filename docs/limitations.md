@@ -142,3 +142,13 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   info. Annotations, AcroForm fields, outlines and optional content
   are carried by the clone but not verified beyond re-opening,
   page count, planned boxes/metadata and a structural re-check.
+
+
+## Document-feature inventory
+
+Selected catalog, names, form and page annotation dictionaries are walked with
+an object budget. No action is executed, URL fetched or attachment extracted.
+Uninspected structures, indirect action names, malformed files, unsupported
+constructs and encrypted data may hide features. A complete traversal of this
+subset is not proof of safety. PDF/X document-info declarations are detected;
+XMP-only declarations and actual PDF/X conformance are not verified.

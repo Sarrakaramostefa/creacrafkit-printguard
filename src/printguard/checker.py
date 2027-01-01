@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import color_checks as color_mod
+from . import document_features as document_mod
 from . import geometry as geometry_mod
 from . import page_checks as page_checks_mod
 from . import rtl_checks as rtl_mod
@@ -780,6 +781,17 @@ def check_pdf(path: Path, profile: Profile,
                      "limit": profile.max_pages},
         )
 
+    feature_scan = document_mod.scan_document_features(reader, pages)
+    for feature in feature_scan["features"]:
+        code, severity, message = document_mod.FEATURE_FINDINGS[feature]
+        report.add(code, severity, message)
+    if not feature_scan["complete"]:
+        report.add("pdf_feature_scan_incomplete", "warning",
+                   "Selected PDF feature scan could not finish; absence of "
+                   "a finding is not evidence of absence.",
+                   details={"objects_visited": feature_scan["objects_visited"],
+                            "object_budget": feature_scan["object_budget"]})
+
     # Provider page-count rules (KDP paperback min 24, hardcover
     # 75-550, IngramSpark min 18; even count where required).
     if profile.min_pages is not None and report.page_count < profile.min_pages:
@@ -801,6 +813,44 @@ def check_pdf(path: Path, profile: Profile,
                                 profile.provider_max_pages,
                             "source_url": profile.source_url,
                             "source_checked": profile.source_checked})
+    if profile.provider == "kdp-interior":
+        from .kdp import paperback_page_limits
+        trim = ((profile.trim_width_in, profile.trim_height_in)
+                if profile.trim_width_in is not None else None)
+        minimum, maximum, verified = paperback_page_limits(profile.paper, trim)
+        final = report.page_count + report.page_count % 2
+        limits = {"paper": profile.paper, "min_pages": minimum,
+                  "max_pages": maximum, "printed_page_count": final,
+                  "trim_limits_verified": verified, "source_url": profile.source_url}
+        if maximum is None:
+            report.add("kdp_paperback_paper_unavailable", "error",
+                       "Selected paper/ink option is unavailable for this KDP trim.",
+                       details=limits)
+        elif ((report.page_count < minimum and
+               (profile.min_pages is None or report.page_count >= profile.min_pages))
+              or final > maximum):
+            report.add("kdp_paperback_page_limit", "error",
+                       f"Selected KDP paperback paper/trim requires {minimum}-{maximum} "
+                       "pages (including the final even print count).",
+                       details=limits)
+        if not verified and trim is not None:
+            report.add("kdp_trim_limits_unverified", "info",
+                       "This trim is not in the verified KDP US paperback table; "
+                       "only global paper bounds were checked.", details=limits)
+    elif profile.provider == "kdp-hardcover":
+        from .kdp import HARDCOVER_TRIMS
+        if profile.paper not in ("white", "cream", "premium-color"):
+            report.add("kdp_hardcover_paper_unavailable", "error",
+                       "Selected paper/ink option is unavailable for KDP hardcover.",
+                       details={"paper": profile.paper, "source_url": profile.source_url})
+        if profile.trim_width_in is not None:
+            trim = (profile.trim_width_in, profile.trim_height_in)
+            if not any(all(abs(a - b) <= 0.005 for a, b in zip(trim, size))
+                       for size in HARDCOVER_TRIMS):
+                report.add("kdp_hardcover_trim_unavailable", "error",
+                           "Selected trim is not in the five published KDP hardcover sizes.",
+                           details={"source_url": profile.source_url})
+
     if profile.require_even_pages and report.page_count % 2 == 1:
         if profile.provider == "ingramspark":
             odd_message = (
