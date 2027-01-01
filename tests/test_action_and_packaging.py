@@ -138,3 +138,7 @@ def test_pypi_publishing_doc_has_trusted_publishing_and_blockers():
     for token in ("Trusted Publishing", "pending publisher",
                   "id-token: write", "pypi-publish", "Blockers"):
         assert token in doc, token
+
+
+def test_action_terminates_options_before_file_paths():
+    assert 'printguard "${args[@]}" -- "${file_args[@]}"' in _read("action.yml")
