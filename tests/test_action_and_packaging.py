@@ -82,7 +82,23 @@ def test_example_workflow_exists_outside_github_workflows():
     if workflows.is_dir():
         names = {p.name for p in workflows.iterdir()}
         assert "printguard.yml" not in names
-        assert "publish.yml" not in names  # PyPI workflow stays in docs
+
+
+def test_publish_workflow_trusted_publishing_safeguards():
+    """publish.yml exists intentionally (PyPI Trusted Publishing)."""
+    text = _read(".github/workflows/publish.yml")
+    assert "pypa/gh-action-pypi-publish@" in text
+    # Environment gate for the pending/trusted publisher.
+    assert re.search(r"environment:\s*\n\s+name:\s*pypi\b", text)
+    # id-token: write granted exactly once, inside the publish job only.
+    assert text.count("id-token: write") == 1
+    publish_section = text.split("\n  publish:", 1)[1]
+    assert "id-token: write" in publish_section
+    build_section = text.split("\n  publish:", 1)[0]
+    assert "id-token" not in build_section
+    # No stored PyPI token/password anywhere in the workflow.
+    for forbidden in ("PYPI_API_TOKEN", "password:", "secrets."):
+        assert forbidden not in text, forbidden
 
 
 def test_action_docs_exist():
