@@ -12,6 +12,7 @@ from typing import Optional
 from pypdf import PdfWriter
 from pypdf.generic import (
     ArrayObject,
+    TextStringObject as _text_string,
     DecodedStreamObject,
     DictionaryObject,
     FloatObject,
@@ -105,6 +106,11 @@ def make_pdf(
     user_unit             /UserUnit value
     form_content          bytes/str painted via a Form XObject
     form_matrix           6-tuple Form XObject /Matrix
+    image_color_space     image /ColorSpace name (default /DeviceRGB)
+    extgstate             {"/GS1": {"/ca": 0.5, "/OP": True}} resources
+    color_spaces          {"/CS1": ["/Separation", "/Spot", ...]}
+                          named ColorSpace resources (names/numbers)
+    output_intent         True to add a catalog /OutputIntents entry
     """
     writer = PdfWriter()
     for spec in pages or [{}]:
@@ -142,13 +148,18 @@ def make_pdf(
         if spec.get("image_px"):
             px_w, px_h = spec["image_px"]
             image = DecodedStreamObject()
-            image.set_data(bytes([128, 64, 32]) * (px_w * px_h))
+            components = {"/DeviceGray": 1, "/DeviceRGB": 3,
+                          "/DeviceCMYK": 4}.get(
+                              spec.get("image_color_space",
+                                       "/DeviceRGB"), 3)
+            image.set_data(bytes([128] * components) * (px_w * px_h))
             image.update({
                 NameObject("/Type"): NameObject("/XObject"),
                 NameObject("/Subtype"): NameObject("/Image"),
                 NameObject("/Width"): NumberObject(px_w),
                 NameObject("/Height"): NumberObject(px_h),
-                NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
+                NameObject("/ColorSpace"): NameObject(
+                    spec.get("image_color_space", "/DeviceRGB")),
                 NameObject("/BitsPerComponent"): NumberObject(8),
             })
             xobjects = DictionaryObject()
@@ -187,6 +198,31 @@ def make_pdf(
             xobjects[NameObject("/Fm1")] = writer._add_object(form)
             resources[NameObject("/XObject")] = xobjects
             content += b"/Fm1 Do\n"
+        if spec.get("extgstate"):
+            states = DictionaryObject()
+            for name, entries in spec["extgstate"].items():
+                state = DictionaryObject()
+                state[NameObject("/Type")] = NameObject("/ExtGState")
+                for key, value in entries.items():
+                    if isinstance(value, bool):
+                        from pypdf.generic import BooleanObject
+                        state[NameObject(key)] = BooleanObject(value)
+                    elif isinstance(value, str):
+                        state[NameObject(key)] = NameObject(value)
+                    else:
+                        state[NameObject(key)] = FloatObject(value)
+                states[NameObject(name)] = writer._add_object(state)
+            resources[NameObject("/ExtGState")] = states
+        if spec.get("color_spaces"):
+            spaces = DictionaryObject()
+            for name, definition in spec["color_spaces"].items():
+                if isinstance(definition, str):
+                    spaces[NameObject(name)] = NameObject(definition)
+                else:
+                    spaces[NameObject(name)] = ArrayObject(
+                        NameObject(v) if isinstance(v, str)
+                        else NumberObject(v) for v in definition)
+            resources[NameObject("/ColorSpace")] = spaces
         if spec.get("raw_content"):
             raw = spec["raw_content"]
             content += raw.encode("ascii") if isinstance(raw, str) else raw
@@ -197,6 +233,21 @@ def make_pdf(
             stream.set_data(content)
             page[NameObject("/Contents")] = writer._add_object(stream)
 
+    if any(spec.get("output_intent") for spec in pages or [{}]):
+        profile_stream = DecodedStreamObject()
+        profile_stream.set_data(b"synthetic-icc-profile-placeholder")
+        profile_stream.update({NameObject("/N"): NumberObject(4)})
+        intent = DictionaryObject()
+        intent.update({
+            NameObject("/Type"): NameObject("/OutputIntent"),
+            NameObject("/S"): NameObject("/GTS_PDFX"),
+            NameObject("/OutputConditionIdentifier"):
+                _text_string("Synthetic CMYK"),
+            NameObject("/DestOutputProfile"):
+                writer._add_object(profile_stream),
+        })
+        writer._root_object[NameObject("/OutputIntents")] = ArrayObject(
+            [writer._add_object(intent)])
     if password:
         writer.encrypt(user_password=password)
     with Path(path).open("wb") as handle:

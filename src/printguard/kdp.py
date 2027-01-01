@@ -29,6 +29,27 @@ consecutive blank pages at the beginning or middle of a manuscript
 file and/or 10 consecutive blank pages at the end; bleed content
 extends 0.125 in past the trim line on top/bottom/outside to prevent
 a white border after trimming. See page_checks.py.
+Color / small-text / thin-line rules verified 2027-01-01:
+- Create a Paperback Cover
+  (https://kdp.amazon.com/en_US/help/topic/G201953020): cover images
+  should be in CMYK color; KDP does not recommend including color
+  profiles (they are automatically removed before publishing), spot
+  colors are not compatible with its print-on-demand model (convert
+  to CMYK), multiple color spaces in one file are not recommended
+  (color variance), flatten all transparencies, cover text at least
+  7-point. No specific ICC/CMYK profile is named, and no rich-black
+  formula is published there (a site search for "rich black" on
+  kdp.amazon.com returned no official page on 2027-01-01), so
+  PrintGuard does not present any rich-black recipe as a KDP rule.
+- Save Your Manuscript File (G202145060): flatten transparent
+  objects and layers; lines (chart/table/graphic) minimum thickness
+  0.75 point or 0.01 in; text at least 7-point (manual review);
+  grayscale fill minimum 10% recommended for black-ink books;
+  PDF/X-1a preferred. That page states no explicit RGB-vs-CMYK rule
+  for interior content, so interior RGB is reported as information,
+  not as a KDP violation.
+- Paperback Fonts (G202145450): "we require a minimum font size of
+  7 points."
 Content-geometry rules re-verified 2027-01-01 on the two help pages
 above: bleed objects must extend 0.125 in past the trim line on the
 top, bottom, and outside edges; top/bottom/outside margins are at
@@ -50,7 +71,16 @@ MAX_BLANK_BEGINNING_OR_MIDDLE = 4
 MAX_BLANK_END = 10
 KDP_SOURCE_CHECKED = "2027-01-01"
 
+KDP_COVER_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/G201953020")
+KDP_FONTS_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/G202145450")
+
 BLEED_IN = 0.125
+# Verified 2027-01-01 (see module docstring): minimum font size and
+# minimum line thickness for KDP paperback interior and cover text.
+MIN_FONT_PT = 7.0
+MIN_LINE_PT = 0.75
 MIN_PAGES = 24
 SPINE_TEXT_MIN_PAGES = 79
 SPINE_TEXT_CLEARANCE_IN = 0.0625

@@ -43,6 +43,19 @@ anywhere, and no account or API key is needed.
   (`--single-sided`: art alternating with blank verso; a
   recommendation, not a KDP rule). On by default for
   `kdp-paperback` and `coloring-book`.
+- **Color check** — painted color-space inventory (DeviceGray/RGB/CMYK,
+  ICCBased, Separation/DeviceN spot, Pattern, calibrated) for vector/text
+  paint operators and images, with per-family counts and pages in the JSON
+  `color` section; RGB-in-print, mixed RGB+CMYK, spot-color, ICC-profile,
+  transparency/overprint and OutputIntent findings; small-text (< 7 pt
+  effective) and thin-line (< 0.75 pt effective) aggregates. On by default
+  for `kdp-paperback`, `kdp-cover` and `coloring-book`
+  (`--color-check` / `--no-color-check`, `--min-font-pt`, `--min-line-pt`).
+  KDP basis verified 2027-01-01: cover images should be CMYK, no spot
+  colors, don't mix color spaces, profiles are removed, flatten
+  transparency, text >= 7 pt, lines >= 0.75 pt. Interior RGB is info only
+  (KDP states no explicit interior RGB rule); no rich-black formula is
+  presented as a KDP rule, because KDP publishes none.
 - **Batch mode** — check many files or a whole folder at once.
 - **Reports** — human-readable text, machine-readable JSON, standalone HTML.
 - **CI-friendly exit codes** — `0` pass, `1` check errors, `2` usage/input error.
@@ -79,12 +92,13 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.5.0 — profile: coloring-book
-Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
+CreaCrafKit PrintGuard 0.6.0 — profile: coloring-book
+Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
-[PASS] sample.pdf
+[WARN] sample.pdf
   pages: 3 | page size(s): 8.5 x 11 in | fonts: 0 | images: 3
-  no issues found
+  color: device_rgb x3 | small text: 0 | thin lines: 0 | transparency: 0
+  WARNING [rgb_content_in_print_profile] RGB content painted on page(s) 1, 2, 3 in a print profile; print is CMYK/grayscale, so RGB colors may shift. Convert to CMYK (color) or grayscale/black (black-ink interior). Heuristic print guidance, not a provider rule.
 
 Note: generic preflight only; this does not guarantee acceptance by any print provider.
 ```
@@ -124,7 +138,8 @@ Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
 `--strict-warnings`, `--content-geometry` / `--no-content-geometry`
 (content vs trim/safe/gutter; heuristic margins outside the KDP
 profile, labelled as such), `--crop-marks`, `--blank-pages`,
-`--white-border`, `--single-sided` (each with a `--no-...` form).
+`--white-border`, `--single-sided`, `--color-check` (each with a
+`--no-...` form), `--min-font-pt` / `--min-line-pt` (0 disables).
 
 Encrypted PDF? Pass the password through an environment variable (never as a
 CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.

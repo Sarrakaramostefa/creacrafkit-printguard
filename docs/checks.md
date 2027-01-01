@@ -158,3 +158,62 @@ verso so markers do not bleed through; `--single-sided-start PAGE`
 skips front matter) are heuristics/recommendations, labelled as
 such -- not KDP rules. An intentional white frame around art will
 trigger `white_border_suspected`; ignore it in that case.
+
+## Color check (v0.6.0)
+
+Painted color-space inventory plus small-text / thin-line warnings.
+Per-file detail is in the JSON report under `color`: families
+(`device_gray`, `device_rgb`, `device_cmyk`, `icc_based`,
+`separation`, `devicen`, `pattern`, `calibrated_gray`,
+`calibrated_rgb`, `lab`, `indexed`, `unknown`) with painted-element
+counts, pages and sources (`fill`, `stroke`, `text`, `image`,
+`image_unplaced`, `shading`), operator counts, transparency /
+overprint, catalog OutputIntents, and small-text / thin-line
+aggregates (count, pages, minimum, examples). On by default for
+`kdp-paperback`, `kdp-cover` and `coloring-book`; opt in elsewhere
+with `--color-check` (`--no-color-check` disables),
+`--min-font-pt PT` / `--min-line-pt PT` set thresholds (0 disables;
+setting one enables the color check). Profile keys: `color_check`,
+`min_font_pt`, `min_line_pt`.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `rgb_content_in_print_profile` | warning/info | RGB-like content painted (warning: `kdp-cover`, `coloring-book`; info: `kdp-paperback` interior and generic opt-in) |
+| `mixed_rgb_cmyk` | warning/info | RGB-like and CMYK-like content in one file |
+| `spot_color_present` | warning/info | Separation/DeviceN spot color painted |
+| `icc_profile_present` | warning/info | ICCBased color painted (warning on `kdp-cover`) |
+| `icc_output_intent_missing` | info | CMYK/ICC content but no catalog OutputIntent |
+| `transparency_present` | warning/info | Alpha/soft-mask/blend/transparency group painted; flatten before print |
+| `overprint_present` | info | Applied ExtGState switches overprint on |
+| `small_text` | warning | Text below the effective-size threshold (default 7 pt), aggregated |
+| `thin_line` | warning | Stroked paths below the effective-width threshold (default 0.75 pt), aggregated |
+| `color_check_partial` | warning | Inventory partial (budget/unreadable stream) |
+
+Rule basis, verified 2027-01-01 against KDP's official help.
+Create a Paperback Cover
+(<https://kdp.amazon.com/en_US/help/topic/G201953020>): cover
+images should be in CMYK color; color profiles are not recommended
+and are automatically removed before publishing; spot colors are
+not compatible with KDP's print-on-demand model (convert to CMYK);
+multiple color spaces in one file are not recommended (color
+variance); flatten all transparencies; cover text at least 7-point.
+Save Your Manuscript File
+(<https://kdp.amazon.com/en_US/help/topic/G202145060>): flatten
+transparent objects/layers; lines minimum 0.75 point; text at
+least 7-point; PDF/X-1a preferred. Paperback Fonts
+(<https://kdp.amazon.com/en_US/help/topic/G202145450>): minimum
+font size 7 points required. That interior guidance states no
+explicit RGB-vs-CMYK rule for manuscript content, so interior RGB
+is information, not a KDP violation. KDP names no ICC profile and
+publishes no rich-black formula (site search 2027-01-01), so
+PrintGuard presents neither as a KDP rule; a missing OutputIntent
+is expected for KDP, not a defect. On non-KDP profiles, and for
+changed thresholds, the same numbers are heuristics and findings
+say so (`rule_basis: "heuristic"`).
+
+Effective font size = Tf size x text-matrix scale x CTM scale x
+/UserUnit; invisible and whitespace-only text is excluded.
+Effective line width = `w` x CTM scale x /UserUnit for stroked
+paths (hairline 0 counts; white-painted strokes excluded;
+crop-mark-like lines included in the aggregate). See
+[limitations.md](limitations.md) for what is not modelled.

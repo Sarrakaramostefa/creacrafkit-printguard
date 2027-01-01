@@ -125,6 +125,29 @@ def build_parser() -> argparse.ArgumentParser:
         check.add_argument("--no-" + flag, dest=dest,
                            action="store_false", default=None,
                            help="Disable the --%s check." % flag)
+    check.add_argument("--color-check", dest="color_check",
+                       action="store_true", default=None,
+                       help="Color-space inventory (RGB/CMYK/gray/"
+                            "ICC/spot), transparency/overprint, "
+                            "small-text and thin-line warnings "
+                            "(default on for kdp-paperback, "
+                            "kdp-cover and coloring-book).")
+    check.add_argument("--no-color-check", dest="color_check",
+                       action="store_false", default=None,
+                       help="Disable the color check.")
+    check.add_argument("--min-font-pt", type=float, default=None,
+                       metavar="PT",
+                       help="Small-text threshold in points "
+                            "(default 7, the verified KDP minimum; "
+                            "0 disables). Setting it enables the "
+                            "color check unless --no-color-check.")
+    check.add_argument("--min-line-pt", type=float, default=None,
+                       metavar="PT",
+                       help="Thin-line threshold in points "
+                            "(default 0.75, the verified KDP "
+                            "minimum; 0 disables). Setting it "
+                            "enables the color check unless "
+                            "--no-color-check.")
     check.add_argument("--single-sided-start", type=int, default=None,
                        metavar="PAGE",
                        help="First art page of the single-sided "
@@ -431,6 +454,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             setattr(profile, dest, value)
     if args.single_sided_start is not None:
         profile.single_sided_start_page = args.single_sided_start
+    if args.color_check is not None:
+        profile.color_check = args.color_check
+    elif args.min_font_pt is not None or args.min_line_pt is not None:
+        profile.color_check = True
+    for flag, dest in (("--min-font-pt", "min_font_pt"),
+                       ("--min-line-pt", "min_line_pt")):
+        value = getattr(args, dest)
+        if value is not None:
+            if value < 0:
+                print(f"error: {flag} must not be negative "
+                      "(use 0 to disable)", file=sys.stderr)
+                return EXIT_USAGE
+            setattr(profile, dest, value if value > 0 else None)
     try:
         profile.validate()
     except ProfileError as exc:

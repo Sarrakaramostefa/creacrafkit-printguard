@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from . import color_checks as color_mod
 from . import geometry as geometry_mod
 from . import page_checks as page_checks_mod
 from .profiles import Profile
@@ -90,6 +91,8 @@ class FileReport:
     pages: list[dict[str, Any]] = field(default_factory=list)
     page_checks: dict[str, Any] = field(
         default_factory=lambda: {"enabled": False})
+    color: dict[str, Any] = field(
+        default_factory=lambda: {"enabled": False})
     fonts: list[dict[str, Any]] = field(default_factory=list)
     images: list[dict[str, Any]] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
@@ -123,6 +126,7 @@ class FileReport:
             "page_count": self.page_count,
             "pages": self.pages,
             "page_checks": self.page_checks,
+            "color": self.color,
             "fonts": self.fonts,
             "images": self.images,
             "issue_counts": self.counts(),
@@ -777,6 +781,9 @@ def check_pdf(path: Path, profile: Profile,
     page_checks_enabled = bool(
         profile.crop_mark_check or profile.blank_page_check
         or profile.white_border_check or profile.single_sided)
+    color_inventory = color_mod.ColorInventory() \
+        if profile.color_check else None
+    color_elements: list = []
     page_check_details: list = []
     dimension_pages: list = []
 
@@ -959,13 +966,19 @@ def check_pdf(path: Path, profile: Profile,
                                  placed, set(), budget=budget)
         report.images.extend(placed)
 
-        if profile.content_geometry or page_checks_enabled:
+        if color_inventory is not None:
+            color_inventory.add_page(page, resources, page_no)
+        if profile.content_geometry or page_checks_enabled \
+                or color_inventory is not None:
             inputs = _geometry_inputs(
                 profile, page_no, report.page_count or len(pages), coords,
                 reference, size_source, eff_w, eff_h, rotation, user_unit,
                 tolerance_pt)
             collected = geometry_mod.collect_page_elements(
                 page, resources)
+            if color_inventory is not None:
+                color_elements.append(
+                    (page_no, user_unit, collected[0]))
             if profile.content_geometry:
                 detail, geometry_issues = (
                     geometry_mod.analyze_page_geometry(
@@ -1054,6 +1067,23 @@ def check_pdf(path: Path, profile: Profile,
             dimension_pages=dimension_pages)
         report.page_checks = summary
         for code, severity, message, page_no, details in page_issues:
+            report.add(code, severity, message, page=page_no,
+                       details=details)
+
+    if color_inventory is not None:
+        for image in report.images:
+            if image["dpi_certainty"] == "not_placed_or_not_modelled":
+                color_inventory.add_unplaced_image(
+                    image["color_space"], image["page"])
+        color_summary, color_issues = color_mod.finalize(
+            color_inventory, provider=profile.provider,
+            profile_name=profile.name,
+            min_font_pt=profile.min_font_pt,
+            min_line_pt=profile.min_line_pt,
+            elements_by_page=color_elements,
+            intents=color_mod.output_intents(reader))
+        report.color = color_summary
+        for code, severity, message, page_no, details in color_issues:
             report.add(code, severity, message, page=page_no,
                        details=details)
 

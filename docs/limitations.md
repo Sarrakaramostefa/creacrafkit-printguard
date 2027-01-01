@@ -13,9 +13,23 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   Form XObjects, `q`/`Q`/`cm`). Images that are embedded but never placed,
   placed via patterns/Type3 glyphs, or masked/cropped in complex ways report
   `effective_dpi: null`. Inline images (`BI`…`EI`) are not yet inventoried.
-- **Color** is reported per image (`color_space`) but not yet judged:
-  PrintGuard does not currently fail RGB content for print, check ICC
-  profiles, total ink coverage, or overprint/transparency flattening.
+- **Color** (v0.6.0) inventories *painted* color spaces (vector/text
+  paint operators, placed images, named ColorSpace resources,
+  shadings) and reports transparency/overprint/spot/ICC/OutputIntent
+  presence, but it is not a colorimetric preflight: no total ink
+  coverage, no gamut or rich-black judgement (KDP publishes no
+  rich-black formula, so none is presented as a rule), no rendering.
+  A color set but never painted counts only as an operator. Clipped-
+  away or optional-content-hidden paint is still counted; annotation
+  appearances, Type3 glyphs, tiling-pattern streams, soft-mask image
+  content and inline images are not inventoried.
+  DefaultGray/DefaultRGB/DefaultCMYK remapping is reported as
+  present but not applied. Counts are painted elements, not ink area.
+  Small-text size is Tf size x text-matrix/CTM scale (horizontal
+  scaling and font-specific optical size ignored; invisible and
+  whitespace-only text excluded); thin-line width is `w` x the larger
+  CTM axis scale (anisotropic scaling and dash patterns approximated;
+  white-painted strokes excluded; crop-mark-like lines included).
 - **Content geometry** (v0.4.0) measures text/image/path bounding boxes
   against trim, safe margin and gutter, but it is not a renderer:
   - Text width uses declared glyph widths (`/Widths`, CID `/W` + `/DW`)

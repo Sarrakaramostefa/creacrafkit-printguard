@@ -64,6 +64,11 @@ def build_payload(reports: list[FileReport], profile: Profile) -> dict[str, Any]
             "Content geometry (when enabled) is in pages[]."
             "content_geometry with distances to trim in mm; text width "
             "may be approximate and clipping paths are not modelled.",
+            "Color check (when enabled) is in the per-file color "
+            "section: painted color-space families with pages, "
+            "transparency/overprint, OutputIntents, small-text and "
+            "thin-line aggregates. KDP thresholds are labelled with "
+            "source and check date; other thresholds are heuristic.",
         ],
     })
 
@@ -99,6 +104,16 @@ def render_text(reports: list[FileReport], profile: Profile) -> str:
                 + f" | images: {len(report.images)}"
                 + (" | encrypted" if report.encrypted else "")
             )
+        if report.color.get("enabled"):
+            families = ", ".join(
+                f"{name} x{entry['count']}"
+                for name, entry in report.color["families"].items())
+            lines.append(
+                "  color: " + (families or "no painted color found")
+                + f" | small text: {report.color['small_text']['count']}"
+                + f" | thin lines: {report.color['thin_lines']['count']}"
+                + f" | transparency: "
+                  f"{report.color['transparency']['count']}")
         for issue in report.issues:
             where = f" (page {issue.page})" if issue.page else ""
             lines.append(f"  {issue.severity.upper():7s} "
@@ -150,6 +165,18 @@ def render_html(reports: list[FileReport], profile: Profile) -> str:
                 f"Images: {_esc(len(report.images))}"
                 + (" &middot; Encrypted" if report.encrypted else "")
                 + "</p>")
+        if report.color.get("enabled"):
+            families = ", ".join(
+                f"{name} x{entry['count']}"
+                for name, entry in report.color["families"].items())
+            parts.append(
+                "<p>Color: " + _esc(families or "no painted color found")
+                + " &middot; Small text: "
+                + _esc(report.color["small_text"]["count"])
+                + " &middot; Thin lines: "
+                + _esc(report.color["thin_lines"]["count"])
+                + " &middot; Transparency: "
+                + _esc(report.color["transparency"]["count"]) + "</p>")
         if report.pages:
             parts.append("<table><tr><th scope='col'>Page</th><th scope='col'>Size (in)</th>"
                          "<th scope='col'>Size (mm)</th><th scope='col'>TrimBox</th>"

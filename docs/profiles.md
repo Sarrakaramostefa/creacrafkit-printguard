@@ -88,3 +88,14 @@ Crop/blank/white-border default on for `kdp-paperback` and
 Single-sided is opt-in everywhere: it is a coloring-book production
 recommendation, not a provider rule. See
 [checks.md](checks.md#page-checks-v050).
+
+## Color check (v0.6.0)
+
+`color_check` (bool), `min_font_pt` and `min_line_pt` (numbers or
+`null` to disable that threshold; defaults 7 and 0.75) are profile
+keys; `--color-check` / `--no-color-check`, `--min-font-pt PT` and
+`--min-line-pt PT` (0 disables) override per run. Default on for
+`kdp-paperback`, `kdp-cover` and `coloring-book`. The 7 pt / 0.75 pt
+defaults are KDP's verified minimums (2027-01-01); on non-KDP
+profiles, or when changed, findings are labelled heuristic. See
+[checks.md](checks.md#color-check-v060).

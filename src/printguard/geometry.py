@@ -125,6 +125,11 @@ class _Element:
     # Unknown colour spaces report False (not assumed white).
     painted_white: bool = False
     line_width_pt: float = 1.0
+    # Effective font size in page-space points (Tf size x text-matrix
+    # scale x CTM scale; /UserUnit applied by the caller), text only.
+    font_size_pt: float = 0.0
+    # True when the path paint operator strokes (S/s/B/B*/b/b*).
+    stroked: bool = False
 
 
 @dataclass
@@ -310,12 +315,20 @@ def _text_element(state: _State, gfx: _Graphics, fonts: dict,
                    for y in (info.descent / 1000.0, info.ascent / 1000.0)]
         bbox = _bbox_of_points(corners)
         if bbox is not None:
+            # Effective size: Tf size scaled by the text matrix and
+            # CTM vertical axes (rotation-safe via vector length).
+            _a, _b, c_tm, d_tm, _e, _f = text_matrix
+            a_ctm, b_ctm, c_ctm, d_ctm, _e2, _f2 = gfx.ctm
+            vy_x = a_ctm * c_tm + c_ctm * d_tm
+            vy_y = b_ctm * c_tm + d_ctm * d_tm
+            effective_pt = abs(gfx.font_size) * math.hypot(vy_x, vy_y)
             state.add(_Element(
                 "text", bbox,
                 invisible=(gfx.render_mode == 3),
                 whitespace_only=not visible,
                 approximate=approximate,
-                painted_white=gfx.fill_white))
+                painted_white=gfx.fill_white,
+                font_size_pt=effective_pt))
             if approximate:
                 state.text_approximate = True
     return _compose((1.0, 0.0, 0.0, 1.0, advance, 0.0), text_matrix)
@@ -490,7 +503,8 @@ def _walk(state: _State, stream_owner: Any, resources: Any,
                         state.add(_Element(
                             "path", bbox, segments=segments,
                             painted_white=white,
-                            line_width_pt=abs(gfx.line_width) * scale))
+                            line_width_pt=abs(gfx.line_width) * scale,
+                            stroked=op in _STROKE_OPS))
                 path_subpaths = []
             elif op in ("g", "G") and operands:
                 # DeviceGray: 1 is white.

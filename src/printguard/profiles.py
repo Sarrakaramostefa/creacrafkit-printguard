@@ -71,6 +71,17 @@ class Profile:
     white_border_check: bool = False
     single_sided: bool = False
     single_sided_start_page: int = 1
+    # Color check (v0.6.0): color-space inventory (painted vector/text
+    # operators, images, named ColorSpace resources), transparency /
+    # overprint / spot-color / OutputIntent reporting, plus small-text
+    # and thin-line warnings. Default on for kdp-paperback, kdp-cover
+    # and coloring-book. Threshold defaults (7 pt / 0.75 pt) are the
+    # KDP minimums verified 2027-01-01 (see kdp.py); on non-KDP
+    # profiles, or when changed, they are labelled heuristic/custom.
+    # None disables that threshold.
+    color_check: bool = False
+    min_font_pt: Optional[float] = 7.0
+    min_line_pt: Optional[float] = 0.75
 
     def validate(self) -> "Profile":
         if (self.trim_width_in is None) != (self.trim_height_in is None):
@@ -90,6 +101,8 @@ class Profile:
             ("max_file_size_mb", self.max_file_size_mb),
             ("safe_margin_in", self.safe_margin_in),
             ("gutter_margin_in", self.gutter_margin_in),
+            ("min_font_pt", self.min_font_pt),
+            ("min_line_pt", self.min_line_pt),
         ):
             if value is not None and not math.isfinite(value):
                 raise ProfileError(f"{label} must be a finite number")
@@ -99,6 +112,8 @@ class Profile:
             ("min_image_dpi", self.min_image_dpi),
             ("safe_margin_in", self.safe_margin_in),
             ("gutter_margin_in", self.gutter_margin_in),
+            ("min_font_pt", self.min_font_pt),
+            ("min_line_pt", self.min_line_pt),
         ):
             if value is not None and value <= 0:
                 raise ProfileError(f"{label} must be positive")
@@ -121,7 +136,7 @@ class Profile:
                 raise ProfileError(f"{label} must be a positive integer or null")
         for label in ("content_geometry", "crop_mark_check",
                       "blank_page_check", "white_border_check",
-                      "single_sided"):
+                      "single_sided", "color_check"):
             if not isinstance(getattr(self, label), bool):
                 raise ProfileError(f"{label} must be true or false")
         if (not isinstance(self.single_sided_start_page, int)
@@ -157,7 +172,8 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         description=(
             "Coloring / activity book interior at a common 8.5 x 11 in "
             "trim with 0.125 in bleed, crop-mark/blank-page/white-"
-            "border checks on. Generic preset, not a provider "
+            "border and color checks on. Generic preset, not a "
+            "provider "
             "guarantee."
         ),
         trim_width_in=8.5,
@@ -168,6 +184,7 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         crop_mark_check=True,
         blank_page_check=True,
         white_border_check=True,
+        color_check=True,
     ),
     "kdp-paperback": Profile(
         name="kdp-paperback",
@@ -190,6 +207,7 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         crop_mark_check=True,
         blank_page_check=True,
         white_border_check=True,
+        color_check=True,
     ),
     "kdp-cover": Profile(
         name="kdp-cover",
@@ -205,6 +223,7 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         provider="kdp-cover",
         source_url="https://kdp.amazon.com/cover-calculator/",
         source_checked="2027-01-01",
+        color_check=True,
     ),
     "cover": Profile(
         name="cover",
@@ -232,6 +251,8 @@ _NUMERIC_FIELDS = {
     "max_file_size_mb",
     "safe_margin_in",
     "gutter_margin_in",
+    "min_font_pt",
+    "min_line_pt",
 }
 _BOOL_FIELDS = {
     "require_even_pages",
@@ -241,6 +262,7 @@ _BOOL_FIELDS = {
     "blank_page_check",
     "white_border_check",
     "single_sided",
+    "color_check",
     "require_bleed_box",
     "require_embedded_fonts",
     "allow_mixed_page_sizes",

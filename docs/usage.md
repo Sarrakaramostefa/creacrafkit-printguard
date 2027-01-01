@@ -36,6 +36,9 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--white-border` / `--no-white-border` | Uniform white frame short of the bleed edges (bleed profiles; default on as above) |
 | `--single-sided` / `--no-single-sided` | Alternating art/blank coloring pattern, heuristic (opt-in) |
 | `--single-sided-start PAGE` | First art page of the single-sided pattern (skip front matter) |
+| `--color-check` / `--no-color-check` | Color-space inventory, transparency/overprint, small-text/thin-line warnings (default on for `kdp-paperback`, `kdp-cover`, `coloring-book`) |
+| `--min-font-pt PT` | Small-text threshold (default 7; `0` disables; setting it enables the color check) |
+| `--min-line-pt PT` | Thin-line threshold (default 0.75; `0` disables; setting it enables the color check) |
 | `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
 
 ## Exit codes
@@ -67,5 +70,8 @@ geometry is enabled, each page also carries `content_geometry` with
 bounding boxes and distances to trim in mm. Page checks add
 `pages[].page_checks` and a per-file `page_checks` aggregate
 (blank list/runs, crop-mark and white-border pages, single-sided
-pattern) when enabled. Issue codes are stable
+pattern) when enabled. The color check adds a per-file `color`
+section (painted families with counts/pages/sources, transparency,
+overprint, OutputIntents, small-text/thin-line aggregates with rule
+basis and source). Issue codes are stable
 API; see [checks.md](checks.md).

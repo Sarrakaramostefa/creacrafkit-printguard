@@ -6,6 +6,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+### Added
+- Color check: painted color-space inventory (DeviceGray/RGB/CMYK
+  via `g`/`G`, `rg`/`RG`, `k`/`K`, named `cs`/`CS` resources with
+  `sc`/`scn`, ICCBased/Separation/DeviceN/Pattern/calibrated
+  families, images, shadings), ExtGState transparency (alpha,
+  soft mask, blend) and overprint reporting, catalog
+  OutputIntent reporting, and aggregated small-text / thin-line
+  warnings from effective font size (Tf x text matrix x CTM) and
+  effective stroked line width. Per-file JSON `color` section with
+  family counts/pages/sources. Findings: `rgb_content_in_print_profile`,
+  `mixed_rgb_cmyk`, `spot_color_present`, `icc_profile_present`,
+  `icc_output_intent_missing`, `transparency_present`,
+  `overprint_present`, `small_text`, `thin_line`,
+  `color_check_partial`. Default on for `kdp-paperback`,
+  `kdp-cover` and `coloring-book`; `--color-check` /
+  `--no-color-check`, `--min-font-pt`, `--min-line-pt` (0
+  disables), profile keys `color_check`, `min_font_pt`,
+  `min_line_pt` (defaults 7 / 0.75).
+  - KDP basis verified 2027-01-01 (Create a Paperback Cover
+    G201953020; Save Your Manuscript File G202145060; Paperback
+    Fonts G202145450): cover images should be CMYK, spot colors
+    convert to CMYK, don't mix color spaces, profiles not
+    recommended and removed before publishing, flatten
+    transparency, text >= 7 pt, lines >= 0.75 pt. Interior RGB is
+    info only (no explicit KDP interior RGB rule); no ICC profile
+    name and no rich-black formula are presented as KDP rules,
+    because KDP publishes neither. Non-KDP thresholds are
+    labelled heuristic.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added
