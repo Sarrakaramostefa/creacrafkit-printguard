@@ -7,6 +7,7 @@ false passes, silent limit bypasses, data-loss paths, and crashes.
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -364,16 +365,29 @@ class TestCliSafety(RegressionTestCase):
         self.assertEqual(json.loads(out)["file_count"], 3)
 
     def test_non_utf8_and_ansi_filename(self):
-        path = self.dir / os.fsdecode(b"bad\xff\x1b[31m.pdf")
-        make_pdf(path, [{}])
-        target = self.dir / "report.json"
-        code, _, _ = self.run_cli(
-            ["check", "--format", "json", "-o", str(target), str(path)])
-        self.assertEqual(code, 0)
-        json.loads(target.read_text(encoding="utf-8"))
-        code, out, _ = self.run_cli(["check", str(path)])
-        self.assertEqual(code, 0)
-        self.assertNotIn("\x1b", out)
+        from printguard.checker import FileReport
+        from printguard.report import render_json, render_text, render_html
+        profile = BUILTIN_PROFILES["generic"]
+        report = FileReport(file="bad\udcff\x1b[31m.pdf")
+        for render in (render_json, render_text, render_html):
+            output = render([report], profile)
+            output.encode("utf-8")
+            self.assertNotIn("\x1b", output)
+            self.assertNotIn("\udcff", output)
+        json.loads(render_json([report], profile))
+        # Linux permits arbitrary non-NUL bytes in filenames; Windows
+        # and macOS do not. Retain the original end-to-end test on Linux.
+        if sys.platform.startswith("linux"):
+            path = self.dir / os.fsdecode(b"bad\xff\x1b[31m.pdf")
+            make_pdf(path, [{}])
+            target = self.dir / "report.json"
+            code, _, _ = self.run_cli(
+                ["check", "--format", "json", "-o", str(target), str(path)])
+            self.assertEqual(code, 0)
+            json.loads(target.read_text(encoding="utf-8"))
+            code, out, _ = self.run_cli(["check", str(path)])
+            self.assertEqual(code, 0)
+            self.assertNotIn("\x1b", out)
 
 
 if __name__ == "__main__":

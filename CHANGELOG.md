@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Keep hostile-name report escaping tests portable across Linux, Windows and macOS; exercise raw invalid-byte filenames end-to-end on Linux.
+- Avoid creating an unbounded secondary list of PDF pages before applying the inspection cap; pypdf parsing remains cooperative, not sandboxed.
+- Clarify legacy runtime and dependency-security limitations.
 - Round odd KDP paperback page counts up consistently before spine and cover calculations; validate dimensions, integer page counts, published paper/trim bounds and unavailable combinations. Report both requested and printed counts; unknown trim sizes use global bounds only.
 - Reject non-finite CLI DPI, font and line-width thresholds instead of disabling checks silently.
 - Separate GitHub Action file paths from CLI options; correct the pypdf advisory reference without weakening the dependency floor.

@@ -13,7 +13,8 @@ a copyrighted book file. We aim to acknowledge reports within 7 days.
 
 ## Security model
 
-PrintGuard is designed to inspect untrusted PDFs safely:
+PrintGuard is a local parser, not a hardened sandbox. Treat untrusted PDFs
+as potentially dangerous and isolate processing from sensitive files:
 
 - Files are parsed locally with pypdf; nothing is uploaded anywhere.
 - JavaScript, embedded actions, and other active PDF content are never executed.
@@ -21,8 +22,13 @@ PrintGuard is designed to inspect untrusted PDFs safely:
   budgets for content operations and font/image inventory bound resource
   use; they are cooperative limits, not a hard sandbox, and parsing a
   crafted file can still consume substantial memory.
-- Reports contain base file names only, not full local paths, and HTML output
-  escapes all interpolated values.
+- Reports use base file names for the input and escape HTML output. Review
+  reports before sharing them: fonts, metadata and other diagnostic content
+  may contain sensitive information.
+- Prefer Python 3.11 or newer. Python 3.9 and 3.10 are end-of-life;
+  compatibility testing is not a promise of security support.
+- Review current pypdf advisories before processing untrusted documents.
+  A minimum dependency version is not proof that all vulnerabilities are fixed.
 - PDF passwords are read from an environment variable, never from CLI
   arguments (which leak into shell history and process listings).
 

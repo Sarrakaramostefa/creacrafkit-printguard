@@ -756,13 +756,17 @@ def check_pdf(path: Path, profile: Profile,
         )
 
     try:
-        pages = list(reader.pages)
+        report.page_count = len(reader.pages)
+        # Do not construct a second, unbounded list of all page objects.
+        # pypdf may still flatten its page tree internally when counting;
+        # this is a cooperative limit, not a memory sandbox.
+        pages = [reader.pages[i] for i in
+                 range(min(report.page_count, profile.max_pages))]
     except Exception:
         report.add("corrupt_pdf", "error",
                    "PDF page tree could not be read; the file appears corrupt.")
         return report
 
-    report.page_count = len(pages)
     if report.page_count == 0:
         report.add("no_pages", "error", "PDF contains no pages.")
         return report
@@ -775,7 +779,6 @@ def check_pdf(path: Path, profile: Profile,
             details={"page_count": report.page_count,
                      "limit": profile.max_pages},
         )
-        pages = pages[:profile.max_pages]
 
     # Provider page-count rules (KDP paperback min 24, hardcover
     # 75-550, IngramSpark min 18; even count where required).
