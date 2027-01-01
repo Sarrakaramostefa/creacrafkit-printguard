@@ -355,6 +355,23 @@ class TestCliSafety(RegressionTestCase):
         self.assertEqual(code, 2)
         self.assertEqual(profile.read_text(encoding="utf-8"), '{"name": "x"}')
 
+    def test_report_requires_explicit_overwrite(self):
+        path = make_pdf(self.dir / "book.pdf", [{}])
+        before = path.read_bytes()
+        target = self.dir / "report.json"
+        target.write_text("old", encoding="utf-8")
+        code, _, _ = self.run_cli(["check", "-o", str(target), str(path)])
+        self.assertEqual(code, 2)
+        self.assertEqual(target.read_text(encoding="utf-8"), "old")
+        code, _, _ = self.run_cli(["check", "--overwrite-report",
+                                   "-o", str(target), str(path)])
+        self.assertEqual(code, 0)
+        self.assertNotEqual(target.read_text(encoding="utf-8"), "old")
+        code, _, _ = self.run_cli(["check", "--overwrite-report",
+                                   "-o", str(path), str(path)])
+        self.assertEqual(code, 2)
+        self.assertEqual(path.read_bytes(), before)
+
     def test_mixed_case_extension_and_dedup(self):
         make_pdf(self.dir / "a.Pdf", [{}])
         make_pdf(self.dir / "b.PDF", [{}])

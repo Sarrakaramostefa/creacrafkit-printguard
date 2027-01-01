@@ -442,7 +442,7 @@ def fix_pdf(input_path: Path, output_path: Optional[Path],
             raise FixError(
                 f"output directory does not exist: "
                 f"{output_path.parent.name or output_path.parent}")
-        if output_path.exists() and not options.force:
+        if os.path.lexists(output_path) and not options.force:
             if options.dry_run:
                 warnings.append(
                     f"output {output_path.name} already exists; a real "
@@ -826,11 +826,23 @@ def fix_pdf(input_path: Path, output_path: Optional[Path],
         if _same_file(output_path, input_path):
             raise FixError("output resolves to the input file; "
                            "refusing to overwrite the input")
-        if output_path.exists() and not options.force:
-            raise FixError(
-                f"output already exists: {output_path.name} "
-                "(pass --force to overwrite it)")
-        os.replace(tmp_path, output_path)
+        for protected in protected_paths:
+            if _same_file(output_path, Path(protected)):
+                raise FixError("output resolves to a protected file")
+        if _sha256(input_path) != input_hash_before:
+            raise FixError("input changed during processing; no output published")
+        from .output_safety import publish_temp
+        try:
+            publish_temp(tmp_path, output_path, replace=options.force)
+        except FileExistsError as exc:
+            raise FixError("output already exists; no output replaced") from exc
+        except OSError as exc:
+            raise FixError("could not safely publish output: "
+                           f"{exc.strerror or type(exc).__name__}") from exc
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
     except BaseException:
         try:
             tmp_path.unlink()

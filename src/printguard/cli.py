@@ -130,7 +130,9 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--format", choices=("text", "json", "html"),
                        default="text", help="Report format (default: text).")
     check.add_argument("--output", "-o", default=None,
-                       help="Write the report to this file instead of stdout.")
+                       help="Write a new report file instead of stdout.")
+    check.add_argument("--overwrite-report", action="store_true",
+                       help="Explicitly replace an existing report; never an input/profile.")
     check.add_argument("--strict-warnings", action="store_true",
                        help="Exit 1 when warnings are found, not only errors.")
     check.add_argument(
@@ -742,6 +744,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
               "--dry-run/...) require --fix (or the fix subcommand)",
               file=sys.stderr)
         return EXIT_USAGE
+    if args.overwrite_report and (args.fix or not args.output):
+        print("error: --overwrite-report requires check -o without --fix",
+              file=sys.stderr)
+        return EXIT_USAGE
     if args.fix:
         if args.recursive or len(args.paths) != 1 \
                 or not Path(args.paths[0]).is_file():
@@ -764,6 +770,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         # Never destroy an input (or the profile file) by writing the
         # report over it -- including via symlink or hard link.
         output_path = Path(args.output)
+        if os.path.lexists(output_path) and not args.overwrite_report:
+            print("error: report output already exists; use --overwrite-report",
+                  file=sys.stderr)
+            return EXIT_USAGE
         protected = list(files)
         profile_path = Path(args.profile)
         if profile_path.is_file():
@@ -787,7 +797,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     output = renderers[args.format](reports, profile)
     if args.output:
         try:
-            Path(args.output).write_text(output, encoding="utf-8")
+            from .output_safety import write_report
+            write_report(Path(args.output), output, replace=args.overwrite_report)
         except OSError as exc:
             print(f"error: cannot write report file: "
                   f"{Path(args.output).name} ({exc.strerror or exc})",

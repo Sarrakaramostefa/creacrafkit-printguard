@@ -307,6 +307,23 @@ class TestSafetyRefusals(FixTestCase):
         self.assertEqual(boxes(out)[0][0], [0.0, 9.0, 612.0, 801.0])
         self.assertEqual(sha256(self.src), self.src_hash)
 
+    def test_fix_does_not_clobber_concurrent_destination(self):
+        from printguard import output_safety
+        original = output_safety.publish_temp
+        out = self.dir / "concurrent.pdf"
+
+        def competing_writer(temp, destination, *, replace=False):
+            out.write_bytes(b"concurrent writer")
+            return original(temp, destination, replace=replace)
+
+        with mock.patch("printguard.output_safety.publish_temp",
+                        side_effect=competing_writer):
+            with self.assertRaises(FixError):
+                fix_pdf(self.src, out, kdp_profile())
+        self.assertEqual(out.read_bytes(), b"concurrent writer")
+        self.assertEqual(sha256(self.src), self.src_hash)
+        self.assertFalse(list(self.dir.glob(".printguard-fix-*")))
+
     def test_missing_output_and_missing_dir_refused(self):
         with self.assertRaises(FixError):
             fix_pdf(self.src, None, kdp_profile())

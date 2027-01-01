@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Safety
+- Reports no longer overwrite existing files by default. Explicit replacement is atomic; new report and fix outputs use no-clobber publication. Recheck protected paths and input hash before publishing fixes. Unsupported hard-link filesystems fail safely. Added deterministic concurrency regression fixtures.
+
 ### Added
 - Optional local raster preflight: white/blank candidates, dark and colored pixel fractions, exact nonblank raster duplicates and single-sided coloring checks. Render in a subprocess with time, page and pixel limits; incomplete scans cannot return success. PDFium/Pillow remain optional; tests exercise original synthetic PDFs and worker failures.
 
