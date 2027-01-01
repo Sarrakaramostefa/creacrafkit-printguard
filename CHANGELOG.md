@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Optional experimental coloring geometry: enclosed/tiny regions, gap sensitivity, local ink thickness, density grid and bounded aligned thumbnail overlap. Synthetic geometry tests; no claim of semantic art quality.
+
+### Added
 - Optional local raster preflight: white/blank candidates, dark and colored pixel fractions, exact nonblank raster duplicates and single-sided coloring checks. Render in a subprocess with time, page and pixel limits; incomplete scans cannot return success. PDFium/Pillow remain optional; tests exercise original synthetic PDFs and worker failures.
 
 ## [0.11.0] - 2027-01-01
