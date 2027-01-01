@@ -46,3 +46,13 @@ jobs:
           python examples/make_sample_pdf.py sample.pdf
           printguard check --profile coloring-book sample.pdf
           printguard profiles
+      - name: Build and validate distribution packages
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python -m pip install --disable-pip-version-check build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python -m venv "$RUNNER_TEMP/pg-wheel"
+          "$RUNNER_TEMP/pg-wheel/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/pg-wheel/bin/printguard" --version
+          "$RUNNER_TEMP/pg-wheel/bin/printguard" check --profile coloring-book sample.pdf

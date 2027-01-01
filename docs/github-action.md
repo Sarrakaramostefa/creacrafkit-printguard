@@ -8,7 +8,7 @@ and runs `printguard check` on the runner. Your PDFs never leave the
 runner; PrintGuard itself uploads nothing. (The optional artifact
 upload stores only the JSON report in your workflow run.)
 
-> Status (v0.10.0 prep): the action is implemented and validated
+> Status (v0.10.0): the action is implemented and released
 > locally (YAML parses, shell reviewed, inputs passed via environment
 > variables). It becomes usable by other repositories once this
 > version is pushed and tagged; pin to a tag such as `@v0.10.0` when

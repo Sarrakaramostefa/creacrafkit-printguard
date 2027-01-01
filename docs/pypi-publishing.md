@@ -1,23 +1,39 @@
 # PyPI publishing (maintainer checklist)
 
-Status at v0.10.0 prep (2027-01-01): **ready to publish, not
-published.** The package builds cleanly and passes `twine check`
-locally; no PyPI account exists yet and nothing has been uploaded.
-Publishing needs the account-holder steps in [Blockers](#blockers)
-below — do not work around them with a shared password or a
-long-lived API token in CI. Use Trusted Publishing (OIDC), so no
-PyPI credential is ever stored in GitHub.
+The project has published v0.10.0 using PyPI Trusted Publishing (OIDC).
+The workflow is `.github/workflows/publish.yml` and the environment is
+`pypi`. Never store a long-lived PyPI token or password in this repository.
 
-## Name check
+## Release procedure (v0.11.0 onward)
 
-Searched PyPI on 2027-01-01: no project named
-`creacrafkit-printguard` was found (the similarly named `printguard`
-and `printguard-spool` are unrelated 3D-printing/spool projects).
-That makes the name *likely* available, but availability is only
-confirmed when the pending publisher (below) is created — a name can
-be reserved or held without a public project page. If the name turns
-out to be taken, stop and decide with the maintainer; do not publish
-under a confusingly similar name.
+1. Bump the version in `pyproject.toml` and `src/printguard/__init__.py`
+   together, and add a dated CHANGELOG section.
+2. Open a PR, review the diff, and require every CI job to pass.
+   CI includes Linux, Windows, macOS and a clean wheel-install smoke check.
+3. Merge the reviewed changes, then wait for CI on the exact main commit.
+4. Create a GitHub tag and Release named `vX.Y.Z` from that exact
+   commit. Use the changelog section as release notes.
+5. The existing publish workflow validates the tag against metadata,
+   runs tests, builds the sdist and wheel, checks both with twine,
+   and uses `pypa/gh-action-pypi-publish` to publish via OIDC.
+6. Verify the workflow and the public PyPI page before announcing
+   the release. Do not overwrite an existing published version.
+
+Install a released version with `python -m pip install creacrafkit-printguard`.
+GitHub releases: https://github.com/Sarrakaramostefa/creacrafkit-printguard/releases
+PyPI: https://pypi.org/project/creacrafkit-printguard/
+
+## Blockers and recovery
+
+If tag creation, a pending publisher or environment approval is needed,
+use the repository owner's authorized GitHub/PyPI interface; do not
+bypass protection or change billing. Retry a failed publish only on the
+same validated tag, and check whether the version already exists on PyPI.
+
+## Historical v0.10.0 preparation notes
+
+The notes below document the original setup, before the first release.
+They are historical, not instructions to recreate existing accounts.
 
 ## What was verified locally
 
@@ -141,25 +157,3 @@ create a GitHub Release from the tag — the workflow builds and
 publishes that exact version. The same tag also makes the GitHub
 Action pinnable as `Sarrakaramostefa/creacrafkit-printguard@vX.Y.Z`
 (see [github-action.md](github-action.md)).
-
-## Blockers
-
-Nothing below can be done from a local checkout alone:
-
-1. **PyPI account + 2FA** — must be created by the maintainer
-   (Sarra) in a browser; no account creation by agents, and no
-   password sharing.
-2. **Pending publisher** on PyPI with the exact owner / repository /
-   workflow (`publish.yml`) / environment (`pypi`) values above —
-   this is also the moment name availability is truly confirmed.
-3. **GitHub `pypi` environment** created in repository settings
-   (browser), optionally with required approval.
-4. **Adding `.github/workflows/publish.yml`** and pushing this
-   v0.10.0 prep — needs maintainer approval to push, and a token
-   with `workflow` scope for the workflow file.
-5. **Tag + GitHub Release `v0.10.0`** to trigger the first publish
-   (and to make the Action pinnable by tag).
-6. Optional: TestPyPI account + pending publisher for a dry run.
-
-Until 1–5 are done, installation stays `pip install .` from a clone
-(or the GitHub Action, which installs from its own checkout).
