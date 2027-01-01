@@ -86,7 +86,7 @@ class FixTestCase(unittest.TestCase):
 
 class TestVersionAndModes(FixTestCase):
     def test_version(self):
-        self.assertEqual(__version__, "0.9.0")
+        self.assertEqual(__version__, "0.10.0")
 
     def test_modes(self):
         self.assertEqual(fix_mode(load_profile("kdp-paperback")),
@@ -344,7 +344,7 @@ class TestMetadata(FixTestCase):
         self.assertEqual(meta["/Producer"], "My Producer")
         self.assertEqual(meta["/Subject"], "Keep Me")
         self.assertEqual(meta["/Creator"],
-                         "CreaCrafKit PrintGuard 0.9.0")
+                         f"CreaCrafKit PrintGuard {__version__}")
         # XMP preserved, with a warning that it may be stale.
         self.assertTrue(report["metadata"]["xmp_present_after"])
         self.assertTrue(any("XMP" in w for w in report["warnings"]))
@@ -437,7 +437,7 @@ class TestDryRunAndCli(FixTestCase):
         self.assertEqual(code, 1)
         payload = json.loads(stdout)
         self.assertEqual(payload["command"], "fix")
-        self.assertEqual(payload["version"], "0.9.0")
+        self.assertEqual(payload["version"], __version__)
         self.assertTrue(payload["output"]["written"])
         self.assertEqual(payload["recheck"]["box_issues_after"], 0)
         self.assertEqual(dict(PdfReader(str(out)).metadata or {}), {})

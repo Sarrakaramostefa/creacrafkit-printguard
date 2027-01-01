@@ -1,20 +1,31 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "creacrafkit-printguard"
-version = "0.9.0"
+version = "0.10.0"
 description = "Local PDF preflight checks and safe box/metadata fixes for print publishing (trim, bleed, fonts, image DPI)"
-readme = "README.md"
-license = { text = "MIT" }
+readme = { file = "README.md", content-type = "text/markdown" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [{ name = "CreaCrafKit" }]
-keywords = ["pdf", "preflight", "print", "kdp", "publishing"]
+keywords = ["pdf", "preflight", "print", "kdp", "publishing", "trim", "bleed", "coloring-book", "ingramspark", "github-action"]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Other Audience",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Printing",
+    "Topic :: Utilities",
 ]
 # pypdf is pure Python, has no required dependencies, and is BSD-3-Clause
 # licensed (permissive and compatible with this project's MIT license).
@@ -37,6 +48,10 @@ printguard = "printguard.cli:main"
 
 [project.urls]
 Homepage = "https://creacrafkit.com"
+Repository = "https://github.com/Sarrakaramostefa/creacrafkit-printguard"
+Issues = "https://github.com/Sarrakaramostefa/creacrafkit-printguard/issues"
+Changelog = "https://github.com/Sarrakaramostefa/creacrafkit-printguard/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/Sarrakaramostefa/creacrafkit-printguard/tree/main/docs"
 
 [tool.setuptools.packages.find]
 where = ["src"]

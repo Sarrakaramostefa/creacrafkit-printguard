@@ -6,6 +6,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
+### Added
+- Composite GitHub Action (`action.yml` at the repository root) so
+  book PDFs can be preflight-checked as a CI gate: inputs `files`
+  (required, one path per line), `profile`, `trim`, `extra-args`,
+  `python-version`, `report-path`, `upload-artifact`,
+  `artifact-name`; outputs `exit-code` and `report-path`. Installs
+  PrintGuard from the action checkout (`github.action_path`, no PyPI
+  needed), writes a JSON report, fails the job on check errors, and
+  can upload the report as an artifact even on failure. Inputs reach
+  the shell only via environment variables (no script injection via
+  input interpolation). Docs in `docs/github-action.md`; copyable
+  example workflow in `examples/github-actions/printguard.yml`
+  (deliberately not under `.github/workflows/`).
+- PyPI readiness (prep only — not published, no account created):
+  complete PEP 621/639 metadata in `pyproject.toml` (SPDX
+  `license = "MIT"` + `license-files`, readme content type, authors,
+  keywords, classifiers, Homepage/Repository/Issues/Changelog/
+  Documentation URLs; build now requires `setuptools>=77`),
+  `MANIFEST.in` so the sdist carries docs/examples/action/tests,
+  and `docs/pypi-publishing.md` with the Trusted Publishing setup,
+  the prepared `publish.yml` workflow (kept in docs, not
+  `.github/workflows/`), local build/twine/clean-install
+  verification, and the blocker list. A PyPI search found no
+  existing `creacrafkit-printguard` project; availability is only
+  confirmed when the pending publisher is created.
+
 ## [0.9.0] - 2027-01-01
 
 ### Added

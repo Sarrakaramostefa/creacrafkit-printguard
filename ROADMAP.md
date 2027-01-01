@@ -25,6 +25,12 @@ PrintGuard is an early MVP. Direction, in rough priority order:
   hardcover trim list / spine factors if providers publish them,
   barcode-area detection, total ink coverage for IngramSpark's
   240% CMYK guidance.
+- ~~GitHub Action + PyPI readiness~~ shipped as prep in v0.10.0
+  (composite `action.yml`, example workflow, complete metadata,
+  verified local build). Remaining, maintainer-only: PyPI account +
+  pending publisher, `pypi` environment, adding the prepared
+  `publish.yml` workflow, tag/release — see
+  `docs/pypi-publishing.md` blockers. Not published yet.
 - PDF/X and PDF/A identification (reporting only, no conversion).
 - ~~Spine-width helper~~ shipped in v0.2.0 with KDP profiles.
 

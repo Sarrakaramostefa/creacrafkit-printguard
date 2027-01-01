@@ -105,7 +105,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.9.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.10.0 — profile: coloring-book
 Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
 [WARN] sample.pdf
@@ -227,9 +227,34 @@ printguard market checklist
 
 See [docs/market.md](docs/market.md).
 
+## GitHub Action (CI gate)
+
+PrintGuard can run in GitHub Actions straight from this repository —
+no PyPI install needed. Copy
+[`examples/github-actions/printguard.yml`](examples/github-actions/printguard.yml)
+to `.github/workflows/printguard.yml` in your book repository:
+
+```yaml
+      - uses: actions/checkout@v4
+      - uses: Sarrakaramostefa/creacrafkit-printguard@v0.10.0
+        with:
+          files: |
+            books/interior.pdf
+            books/cover.pdf
+          profile: kdp-paperback
+          trim: 8.5x11
+          upload-artifact: "true"
+```
+
+The step fails the job on check errors (exit 1) and can upload the
+JSON report as an artifact. Inputs, outputs and security notes:
+[docs/github-action.md](docs/github-action.md).
+
 ## Documentation
 
 - [Usage](docs/usage.md) — commands, options, exit codes, CI recipes
+- [GitHub Action](docs/github-action.md) — run PrintGuard as a CI gate
+- [PyPI publishing](docs/pypi-publishing.md) — maintainer release checklist (Trusted Publishing)
 - [Market companion](docs/market.md) — calendar, keywords, niche scoring
 - [Checks reference](docs/checks.md) — every issue code and severity
 - [Profiles](docs/profiles.md) — built-ins and custom JSON schema

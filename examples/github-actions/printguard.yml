@@ -1,0 +1,57 @@
+# Example workflow: run CreaCrafKit PrintGuard as a CI gate on your book
+# PDFs. Copy this file to .github/workflows/printguard.yml in YOUR
+# repository and adjust the paths/profile. (It lives under examples/ in
+# the PrintGuard repo so it does not run there.)
+#
+# Pin the action to a release tag once one is published; until then
+# @main tracks the latest code. The action installs PrintGuard from its
+# own checkout, so no PyPI package is required.
+
+name: PrintGuard
+
+on:
+  push:
+    paths:
+      - "books/**/*.pdf"
+      - ".github/workflows/printguard.yml"
+  pull_request:
+    paths:
+      - "books/**/*.pdf"
+      - ".github/workflows/printguard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  printguard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the book files
+        uses: actions/checkout@v4
+
+      - name: Preflight interior and cover
+        id: printguard
+        uses: Sarrakaramostefa/creacrafkit-printguard@v0.10.0
+        with:
+          # One path per line; directories are scanned for *.pdf.
+          files: |
+            books/interior.pdf
+            books/cover.pdf
+          profile: kdp-paperback
+          trim: 8.5x11
+          extra-args: --strict-warnings
+          upload-artifact: "true"
+          artifact-name: printguard-report
+
+      # The step above already fails the job on check errors
+      # (exit 1) or usage/input errors (exit 2). This step only runs
+      # on success and shows how to consume the outputs.
+      - name: Show result
+        if: success()
+        env:
+          PG_EXIT_CODE: ${{ steps.printguard.outputs.exit-code }}
+          PG_REPORT_PATH: ${{ steps.printguard.outputs.report-path }}
+        run: |
+          echo "PrintGuard exit code: $PG_EXIT_CODE"
+          echo "JSON report: $PG_REPORT_PATH (also uploaded as an artifact)"
