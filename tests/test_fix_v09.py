@@ -86,7 +86,15 @@ class FixTestCase(unittest.TestCase):
 
 class TestVersionAndModes(FixTestCase):
     def test_version(self):
-        self.assertEqual(__version__, "0.10.0")
+        # The packaging tests separately verify the metadata version.
+        # Check the CLI exposes the same version, without pinning a stale
+        # historical version in this regression suite.
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
+            main(["--version"])
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertEqual(out.getvalue().strip(),
+                         f"CreaCrafKit PrintGuard {__version__}")
 
     def test_modes(self):
         self.assertEqual(fix_mode(load_profile("kdp-paperback")),
