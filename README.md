@@ -2,6 +2,10 @@
 
 [العربية](README.ar.md) · English
 
+[![PyPI](https://img.shields.io/pypi/v/creacrafkit-printguard)](https://pypi.org/project/creacrafkit-printguard/)
+[![Python](https://img.shields.io/pypi/pyversions/creacrafkit-printguard)](https://pypi.org/project/creacrafkit-printguard/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **Local PDF preflight checks for print publishing** — catch trim-size, bleed,
 font-embedding, and image-resolution problems *before* you upload a book to a
 print provider.
@@ -77,6 +81,12 @@ anywhere, and no account or API key is needed.
 
 Requires Python 3.9+. The only runtime dependency is
 [pypdf](https://pypi.org/project/pypdf/) (pure Python, BSD-3-Clause).
+
+```bash
+pip install creacrafkit-printguard
+```
+
+Or from source:
 
 ```bash
 git clone https://github.com/Sarrakaramostefa/creacrafkit-printguard.git
