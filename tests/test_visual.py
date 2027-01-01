@@ -8,7 +8,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, NameObject
 
 from printguard.cli import main
-from printguard.visual import scan_visual, run_visual, validate_config
+from printguard.visual import scan_visual, run_visual, validate_config, _supported_pillow_version
 
 
 def config(**kwargs):
@@ -137,3 +137,26 @@ def test_damaged_pdf_fails_closed(tmp_path):
     result = run_visual(path, config(), 15)
     assert result["status"] == "incomplete"
     assert "visual_open_failed" in codes(result)
+
+
+@pytest.mark.parametrize("version_string", ["12.0.0", "12.3.0", "13.0.0rc1",
+                                            "13.0.0.dev1", "14.0.0", "invalid"])
+def test_reject_unsupported_pillow_versions(version_string):
+    assert not _supported_pillow_version(version_string)
+
+
+@pytest.mark.parametrize("version_string", ["13.0.0", "13.1.2", "13.0.0.post1"])
+def test_accept_stable_pillow_versions(version_string):
+    assert _supported_pillow_version(version_string)
+
+
+def test_old_pillow_refused_before_parsing(tmp_path):
+    path = tmp_path / "input.pdf"
+    path.write_bytes(b"%PDF-1.7\noriginal sentinel")
+    before = path.read_bytes()
+    with patch("importlib.metadata.version", return_value="12.3.0"):
+        result = scan_visual(path, config())
+    assert result["status"] == "incomplete"
+    assert "visual_pillow_version_unsupported" in codes(result)
+    assert not result["pages"]
+    assert path.read_bytes() == before

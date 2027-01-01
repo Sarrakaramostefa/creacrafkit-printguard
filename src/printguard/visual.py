@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +24,11 @@ COLOR_THRESHOLD = 0.001
 DEFAULT_TOTAL_PIXELS = 250_000_000
 
 
+def _supported_pillow_version(version_string):
+    # Match the tested dependency range and reject prereleases/dev builds.
+    return bool(re.fullmatch(r"13\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?", version_string))
+
+
 def validate_config(config):
     for key, low, high in (
         ("dpi", 36, 300), ("max_pages", 1, 2000),
@@ -33,6 +39,9 @@ def validate_config(config):
             raise ValueError(f"{key} must be an integer in {low}-{high}")
     if config["mode"] not in ("general", "coloring"):
         raise ValueError("unknown visual mode")
+    line_art = config.get("line_art", False)
+    if type(line_art) is not bool or (line_art and (config["mode"] != "coloring" or config["dpi"] < 72)):
+        raise ValueError("line art requires coloring mode and at least 72 DPI")
     start = config.get("single_sided_start")
     if start is not None and (config["mode"] != "coloring"
                               or type(start) is not int
@@ -120,14 +129,26 @@ def scan_visual(path, config):
     except OSError:
         return _fail(result, "visual_input_unreadable", "Cannot read input.")
     try:
+        from importlib.metadata import version
+        pillow_version = version("Pillow")
+        if not _supported_pillow_version(pillow_version):
+            return _fail(result, "visual_pillow_version_unsupported",
+                         "Use a tested, patched Pillow 13.x release (install the visual/coloring extra).")
         import pypdfium2 as pdfium
         from PIL import Image  # ensure the optional adapter is available
-        from importlib.metadata import version
         result["renderer"] = {"pypdfium2": version("pypdfium2"),
-                              "Pillow": version("Pillow")}
+                              "Pillow": pillow_version}
     except ImportError:
         return _fail(result, "visual_dependencies_missing",
                      "Install the optional extra: pip install creacrafkit-printguard[visual]")
+    if config.get("line_art"):
+        try:
+            from scipy import ndimage
+            from .line_art import analyze, thumbnail_mask, overlap
+            result["renderer"].update({"numpy": version("numpy"), "scipy": version("scipy")})
+        except ImportError:
+            return _fail(result, "line_art_dependencies_missing",
+                         "Install the optional coloring extra.")
     try:
         doc = pdfium.PdfDocument(path)
     except Exception:
@@ -143,6 +164,7 @@ def scan_visual(path, config):
             return _fail(result, "visual_invalid_start",
                          "Single-sided start is beyond the document.")
         seen = {}
+        thumbnails = []
         scale = config["dpi"] / 72
         for index in range(min(count, config["max_pages"])):
             page_no = index + 1
@@ -195,6 +217,35 @@ def scan_visual(path, config):
                         if metrics["dark_fraction"] <= BLANK_THRESHOLD:
                             _finding(result, "visual_faint_marks", "warning",
                                      "Few dark pixels; review faint artwork.", page_no)
+                if (config.get("line_art") and not blank and
+                        (start is None or (page_no >= start and (page_no-start)%2 == 0))):
+                    art = analyze(image, config["dpi"])
+                    metrics["line_art"] = art
+                    for key, code, message in (
+                        ("tiny_regions", "line_art_tiny_regions", "Small enclosed coloring regions."),
+                        ("gap_sensitive_region_increase", "line_art_gap_candidates",
+                         "One-pixel closing increased enclosed-region count; review possible gaps.")):
+                        if art[key]:
+                            _finding(result, code, "warning", message, page_no, count=art[key])
+                    thickness = art["local_thickness"]
+                    if thickness and thickness["samples"] >= 10 and thickness["thin_fraction"] >= .1:
+                        _finding(result, "line_art_thin_ink_candidates", "warning",
+                                 "Review thin local ink-ridge measurements.", page_no)
+                    mask = thumbnail_mask(image)
+                    best, prior = 0.0, None
+                    for old_page, old_digest, old_mask in thumbnails:
+                        if old_digest == digest:
+                            continue
+                        score = overlap(mask, old_mask)
+                        if score is not None and score > best:
+                            best, prior = score, old_page
+                    if prior is not None and best >= .90:
+                        _finding(result, "line_art_similar_page_candidate", "warning",
+                                 "High aligned thumbnail overlap; review possible repeated art.",
+                                 page_no, first_page=prior, overlap=round(best, 4))
+                    if len(thumbnails) >= 250:
+                        thumbnails.pop(0)
+                    thumbnails.append((page_no, digest, mask))
                 if start is not None and page_no >= start:
                     art_side = (page_no - start) % 2 == 0
                     if art_side and blank:
@@ -259,13 +310,14 @@ def add_visual_parser(sub):
     parser.add_argument("--max-total-pixels", type=int, default=DEFAULT_TOTAL_PIXELS)
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--single-sided-start", type=int)
+    parser.add_argument("--line-art", action="store_true", help="Experimental geometry; install [coloring].")
     parser.add_argument("--strict-warnings", action="store_true")
     parser.add_argument("--format", choices=("json", "text"), default="text")
 
 
 def visual_cli(args):
     config = {key: getattr(args, key) for key in
-              ("mode", "dpi", "max_pages", "max_total_pixels", "single_sided_start")}
+              ("mode", "dpi", "max_pages", "max_total_pixels", "single_sided_start", "line_art")}
     try:
         result = run_visual(args.path, config, args.timeout)
     except ValueError as exc:

@@ -30,7 +30,7 @@ inputs:
     description: >-
       Extra `printguard check` arguments, space-separated (simple flags
       and values only; quoted values containing spaces are not supported,
-      e.g. "--strict-warnings --min-dpi 300").
+      e.g. "--strict-warnings --min-dpi 300"). Fix, overwrite and output-control flags are not allowed.
     required: false
     default: ""
   python-version:
@@ -38,7 +38,7 @@ inputs:
     required: false
     default: "3.12"
   report-path:
-    description: "Where to write the JSON report, relative to the workspace."
+    description: "New JSON report path, relative to the workspace; existing paths are refused."
     required: false
     default: "printguard-report.json"
   upload-artifact:
@@ -55,7 +55,7 @@ outputs:
     description: "PrintGuard exit code: 0 pass, 1 check errors, 2 usage/input error."
     value: ${{ steps.check.outputs.exit-code }}
   report-path:
-    description: "Path of the JSON report that was written."
+    description: "Fresh JSON report path, or empty if the check failed to produce one."
     value: ${{ steps.check.outputs.report-path }}
 
 runs:
@@ -85,9 +85,124 @@ runs:
         PG_TRIM: ${{ inputs.trim }}
         PG_EXTRA_ARGS: ${{ inputs.extra-args }}
         PG_REPORT_PATH: ${{ inputs.report-path }}
+        PG_UPLOAD: ${{ inputs.upload-artifact }}
       run: |
         set -u
-        args=(check --profile "$PG_PROFILE" --format json --output "$PG_REPORT_PATH")
+        refuse() {
+          echo "::error::PrintGuard action: invalid inputs or no fresh report."
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          echo "report-path=" >> "$GITHUB_OUTPUT"
+          exit 2
+        }
+        # Do not write output control records containing embedded newlines.
+        if [[ -z "$PG_REPORT_PATH" || "$PG_REPORT_PATH" == *
+        if [ -n "$PG_TRIM" ]; then
+          args+=(--trim "$PG_TRIM")
+        fi
+        if [ -n "$PG_EXTRA_ARGS" ]; then
+          # Intentional word splitting: extra-args is a simple flag list.
+          read -r -a extra <<< "$PG_EXTRA_ARGS"
+          for arg in "${extra[@]}"; do
+            case "$arg" in
+              --|--f|--fi|--fix*|--o*|-o*|--format*) refuse ;;
+            esac
+          done
+          args+=("${extra[@]}")
+        fi
+        args+=(--format json --output "$PG_REPORT_PATH")
+        file_args=()
+        while IFS= read -r line; do
+          # Trim surrounding whitespace; skip blank lines.
+          line="${line#"${line%%[![:space:]]*}"}"
+          line="${line%"${line##*[![:space:]]}"}"
+          if [ -n "$line" ]; then
+            file_args+=("$line")
+          fi
+        done <<< "$PG_FILES"
+        if [ "${#file_args[@]}" -eq 0 ]; then
+          echo "::error::PrintGuard action: 'files' input contained no paths."
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          echo "report-path=" >> "$GITHUB_OUTPUT"
+          exit 2
+        fi
+        set +e
+        printguard "${args[@]}" -- "${file_args[@]}"
+        code=$?
+        set -e
+        # Never cat or upload a pre-existing file or a failed output.
+        # Only successful report production (including findings, exit 1)
+        # can set report-path or the private staging path.
+        if [[ "$code" != 0 && "$code" != 1 ]]; then
+          refuse
+        fi
+        python -c 'import json,sys; from pathlib import Path; p=Path(sys.argv[1]); assert p.is_file() and not p.is_symlink(); d=json.loads(p.read_text(encoding="utf-8")); assert d["tool"]=="creacrafkit-printguard" and isinstance(d["files"],list)' "$PG_REPORT_PATH" || refuse
+        if [[ "$PG_UPLOAD" == true ]]; then
+          # Stage only the validated report under a generated literal path;
+          # the artifact action otherwise interprets user paths as globs.
+          stage=$(mktemp -d "$RUNNER_TEMP/printguard-report.XXXXXXXX") || refuse
+          cp -- "$PG_REPORT_PATH" "$stage/report.json" || refuse
+          echo "artifact-path=$stage/report.json" >> "$GITHUB_OUTPUT"
+        fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
+        exit "$code"
+
+    - name: Upload PrintGuard report
+      if: ${{ always() && inputs.upload-artifact == 'true' && steps.check.outputs.artifact-path != '' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.check.outputs.artifact-path }}
+        if-no-files-found: warn
+\n'* || "$PG_REPORT_PATH" == *
+        if [ -n "$PG_TRIM" ]; then
+          args+=(--trim "$PG_TRIM")
+        fi
+        if [ -n "$PG_EXTRA_ARGS" ]; then
+          # Intentional word splitting: extra-args is a simple flag list.
+          read -r -a extra <<< "$PG_EXTRA_ARGS"
+          args+=("${extra[@]}")
+        fi
+        file_args=()
+        while IFS= read -r line; do
+          # Trim surrounding whitespace; skip blank lines.
+          line="${line#"${line%%[![:space:]]*}"}"
+          line="${line%"${line##*[![:space:]]}"}"
+          if [ -n "$line" ]; then
+            file_args+=("$line")
+          fi
+        done <<< "$PG_FILES"
+        if [ "${#file_args[@]}" -eq 0 ]; then
+          echo "::error::PrintGuard action: 'files' input contained no paths."
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
+          exit 2
+        fi
+        set +e
+        printguard "${args[@]}" -- "${file_args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
+        if [ -f "$PG_REPORT_PATH" ]; then
+          echo "----- PrintGuard report ($PG_REPORT_PATH) -----"
+          cat "$PG_REPORT_PATH"
+        fi
+        # Fail the step (and job) on check errors so this works as a
+        # CI gate; the artifact step below still runs via always().
+        exit "$code"
+
+    - name: Upload PrintGuard report
+      if: ${{ always() && inputs.upload-artifact == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.report-path }}
+        if-no-files-found: warn
+\r'* || -e "$PG_REPORT_PATH" || -L "$PG_REPORT_PATH" ]]; then
+          refuse
+        fi
+        args=(check --profile "$PG_PROFILE")
         if [ -n "$PG_TRIM" ]; then
           args+=(--trim "$PG_TRIM")
         fi
