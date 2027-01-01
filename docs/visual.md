@@ -54,5 +54,20 @@ execution or URL fetching is requested by the program.
 
 pypdfium2: Apache-2.0 or BSD-3-Clause; bundled PDFium and its dependencies
 have separate licenses. See https://pypdfium2.readthedocs.io/en/stable/readme.html#licensing .
-Pillow: HPND license, see https://pillow.readthedocs.io/en/stable/about.html .
+Pillow 13.0.0: MIT-CMU license expression, see https://pypi.org/project/pillow/13.0.0/ .
 Keep upstream notices when redistributing binaries. PrintGuard remains MIT.
+
+## Experimental coloring geometry
+
+Install `.[coloring]` from the source checkout and run `printguard visual book.pdf --mode coloring --line-art --dpi 200 --format json`. Optional NumPy and SciPy (BSD-style licenses) are used locally. Gray below 128 is ink; four-connected white regions not touching the edge are counted. Regions below 4 mm² are flagged; up to 30 example bounding boxes use analysis-pixel coordinates. A one-pixel morphological closing probe estimates gap sensitivity, not artist intent. Local ridge thickness is a raster proxy, not true stroke width; warning threshold 0.15 mm with at least ten samples and 10% below threshold. Density is a 3x3 grid, not an aesthetic score. Aligned 128x128 ink-mask intersection/union above or equal to 0.90 flags a similarity candidate, compared with up to 250 prior art pages. Exact duplicates are handled separately. Analysis is capped at four million pixels and 250,000 white components. Downsampling may miss small features; effective DPI is reported. No semantic or AI quality verdict, and no PDF is modified. Review against original artwork and physical proofs.
+
+
+## Dependency security floor
+
+The visual/coloring extras require Pillow 13.x (Python 3.11+), starting at
+13.0.0, and pypdfium2 5.16.1 or later within major version 5. The worker
+refuses older or untested Pillow major versions before importing the image
+library or opening a PDF. See GHSA-v9pv-5gc8-w2m6 and CVE-2026-112403 for
+upstream fixes; these do not establish exploitability through PrintGuard.
+The base structural parser retains legacy runtime compatibility, with
+known limitations documented in SECURITY.md. This is not a sandbox.

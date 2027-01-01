@@ -46,3 +46,16 @@ The optional visual renderer runs in a subprocess with a timeout and bounded
 raster/page budgets. These are resource controls, not a security sandbox or a
 hard memory limit. Keep PDFium/Pillow updated and use OS-level isolation for
 untrusted PDFs. No document or rendered image is sent to a service.
+
+## Dependency advisory review (2027-01-01)
+
+- Pillow: the visual and coloring extras require 13.0.0 or newer in the
+  tested 13.x range. Earlier versions are affected by upstream advisories
+  including [GHSA-v9pv-5gc8-w2m6](https://github.com/python-pillow/Pillow/security/advisories/GHSA-v9pv-5gc8-w2m6)
+  and [CVE-2026-112403](https://nvd.nist.gov/vuln/detail/CVE-2026-112403).
+  Applicability of those specific vulnerable decoding paths to this
+  program has not been established. The version floor is precautionary.
+- pypdf: the direct [GHSA-rvrg-hgq3-7xhv advisory](https://github.com/py-pdf/pypdf/security/advisories/GHSA-rvrg-hgq3-7xhv)
+  lists 7.5.0 as patched; the latest published version checked was 7.4.2.
+  Older search excerpts conflict with the direct advisory. Do not claim
+  remediation until the published fixed version is available and tested.
