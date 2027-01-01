@@ -13,9 +13,17 @@ PrintGuard is an early MVP. Direction, in rough priority order:
   page content silently).
 - Watch mode for a folder during book production.
 - Machine-readable rule catalogue so other tools can consume check codes.
+- Market companion follow-ups (offline only): more seed languages
+  (FR/DE/IT/PT), category/BISAC helper, per-market price-band notes
+  from user-entered comparables. Shipped so far (Unreleased):
+  occasion calendar with publish-by dates, keyword validation,
+  transparent niche scoring from user numbers, Spanish seeds,
+  royalty estimate, metadata checklist — see docs/market.md.
 
 ## Explicitly out of scope
 - Uploading files to any service. PrintGuard stays fully local.
+- Scraping Amazon or inventing sales/rank/search-volume data. Market
+  research stays manual; PrintGuard only computes from user inputs.
 - Guaranteeing acceptance by Amazon KDP or any other print provider.
 - Replacing a professional prepress workflow (e.g. Acrobat Preflight).
 

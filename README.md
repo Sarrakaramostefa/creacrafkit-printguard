@@ -66,7 +66,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.2.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.3.0 — profile: coloring-book
 Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
 
 [PASS] sample.pdf
@@ -113,9 +113,28 @@ Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
 Encrypted PDF? Pass the password through an environment variable (never as a
 CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.
 
+## Market-research companion (optional, offline)
+
+`printguard market` helps plan what to publish and when, without
+touching the PDF checker and without any scraping or invented Amazon
+data — scores use only numbers you researched yourself:
+
+```bash
+printguard market markets                                   # 17 KDP storefronts (eBook/paperback sets differ)
+printguard market calendar --market ES --year 2027          # occasions + publish-by
+printguard market keywords --lang es --title "..." "phrase" # 7-slot validation
+printguard market niche --demand 8 --competition 800 --avg-price 9.99 --avg-reviews 25
+printguard market seeds --category coloring-kids            # Spanish seeds to verify
+printguard market royalty --price 9.99 --print-cost 3.20
+printguard market checklist
+```
+
+See [docs/market.md](docs/market.md).
+
 ## Documentation
 
 - [Usage](docs/usage.md) — commands, options, exit codes, CI recipes
+- [Market companion](docs/market.md) — calendar, keywords, niche scoring
 - [Checks reference](docs/checks.md) — every issue code and severity
 - [Profiles](docs/profiles.md) — built-ins and custom JSON schema
 - [Limitations](docs/limitations.md) — what PrintGuard cannot honestly determine

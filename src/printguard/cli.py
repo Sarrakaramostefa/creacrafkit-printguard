@@ -102,7 +102,179 @@ def build_parser() -> argparse.ArgumentParser:
     spine.add_argument("--format", choices=("text", "json"), default="text")
     profiles = sub.add_parser("profiles", help="List built-in profiles.")
     profiles.add_argument("--format", choices=("text", "json"), default="text")
+
+    market = sub.add_parser(
+        "market",
+        help="Optional offline market-research companion (calendar, "
+             "keywords, niche scoring from your own numbers).")
+    msub = market.add_subparsers(dest="market_command")
+    m_markets = msub.add_parser("markets", help="List KDP marketplaces.")
+    m_markets.add_argument("--format", choices=("text", "json"),
+                           default="text")
+    m_cal = msub.add_parser("calendar",
+                            help="Occasion calendar with publish-by dates.")
+    m_cal.add_argument("--market", default="US",
+                       help="Marketplace code, e.g. US, ES, MX, FR, DE.")
+    m_cal.add_argument("--year", type=int, required=True)
+    m_cal.add_argument("--lead-days", type=int, default=None,
+                       help="Single publish-by lead time in days "
+                            "(default: 60-90 day range).")
+    m_cal.add_argument("--format", choices=("text", "json"), default="text")
+    m_kw = msub.add_parser("keywords",
+                           help="Validate backend keyword phrases.")
+    m_kw.add_argument("--title", default="",
+                      help="Book title (words in it are wasted in slots).")
+    m_kw.add_argument("--lang", default="en",
+                      help="Banned-term list language: en, es, fr, de.")
+    m_kw.add_argument("--format", choices=("text", "json"), default="text")
+    m_kw.add_argument("phrases", nargs="+",
+                      help="One quoted phrase per backend slot (max 7).")
+    m_niche = msub.add_parser(
+        "niche", help="Score a niche from numbers you researched.")
+    m_niche.add_argument("--demand", type=float, required=True,
+                         help="Your demand rating, 0-10.")
+    m_niche.add_argument("--competition", type=int, required=True,
+                         help="Search results you counted.")
+    m_niche.add_argument("--avg-price", type=float, required=True)
+    m_niche.add_argument("--avg-reviews", type=float, required=True,
+                         help="Average reviews of top results you saw.")
+    m_niche.add_argument("--seasonality", type=float, default=5.0,
+                         help="0-10; 10 = sells all year.")
+    m_niche.add_argument("--difficulty", type=float, default=5.0,
+                         help="0-10; 10 = hardest to produce well.")
+    m_niche.add_argument("--series", type=float, default=5.0,
+                         help="Series potential, 0-10.")
+    m_niche.add_argument("--format", choices=("text", "json"),
+                         default="text")
+    m_seeds = msub.add_parser(
+        "seeds", help="Spanish keyword seed phrases to verify manually.")
+    m_seeds.add_argument("--category", default=None)
+    m_seeds.add_argument("--format", choices=("text", "json"),
+                         default="text")
+    m_roy = msub.add_parser("royalty",
+                            help="Paperback royalty estimate.")
+    m_roy.add_argument("--price", type=float, required=True)
+    m_roy.add_argument("--print-cost", type=float, required=True,
+                       help="From KDP's calculator for your book/market.")
+    m_roy.add_argument("--rate", type=float, default=0.60,
+                       help="Royalty rate as a fraction: 0.60 at/above "
+                            "your marketplace price threshold, 0.50 "
+                            "below it, 0.40 Expanded Distribution.")
+    m_roy.add_argument("--format", choices=("text", "json"), default="text")
+    m_check = msub.add_parser("checklist",
+                              help="Pre-publish metadata checklist.")
+    m_check.add_argument("--format", choices=("text", "json"),
+                         default="text")
     return parser
+
+
+def _run_market(args) -> int:
+    import json
+
+    from . import market as market_mod
+
+    def emit(payload, text_lines):
+        if args.format == "json":
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+        else:
+            for line in text_lines:
+                print(line)
+
+    try:
+        if args.market_command == "markets":
+            rows = market_mod.list_markets()
+            emit({"markets": rows},
+                 ["%s  %-16s %-16s %-16s %s  %s" % (
+                     r["code"], r["country"], r["domain"], r["language"],
+                     r["currency"],
+                     "+".join(name for name, ok in
+                              (("ebook", r["ebook"]),
+                               ("paperback", r["paperback"])) if ok))
+                  for r in rows])
+            return EXIT_OK
+        if args.market_command == "calendar":
+            result = market_mod.occasion_calendar(
+                args.market, args.year, lead_days=args.lead_days)
+            lines = ["Occasion calendar: %s (%s, %s) %d" % (
+                result["market"]["country"], result["market"]["domain"],
+                result["market"]["currency"], result["year"])]
+            for occ in result["occasions"]:
+                window = ("..%s" % occ["window_end"]
+                          if occ["window_end"] else "")
+                lines.append(
+                    "%s%s  %-42s publish by %s..%s  [%s]" % (
+                        occ["date"], window, occ["name"],
+                        occ["publish_by_early"], occ["publish_by_latest"],
+                        occ["local_name"]))
+                if occ["note"]:
+                    lines.append("    %s" % occ["note"])
+            lines.append(result["note"])
+            emit(result, lines)
+            return EXIT_OK
+        if args.market_command == "keywords":
+            result = market_mod.validate_keywords(
+                args.title, args.phrases, language=args.lang)
+            lines = ["Keyword check: %d slot(s), %d error(s), "
+                     "%d warning(s)" % (len(result["slots"]),
+                                        result["errors"],
+                                        result["warnings"])]
+            for iss in result["issues"]:
+                slot = ("slot %d" % iss["slot"]) if iss["slot"] else "all"
+                lines.append("  [%s] %s: %s" % (iss["level"], slot,
+                                                 iss["message"]))
+            lines.append(result["disclaimer"])
+            emit(result, lines)
+            return EXIT_OK if result["ok"] else EXIT_CHECK_ERRORS
+        if args.market_command == "niche":
+            result = market_mod.niche_score(
+                demand=args.demand, competition=args.competition,
+                avg_price=args.avg_price, avg_reviews=args.avg_reviews,
+                seasonality=args.seasonality, difficulty=args.difficulty,
+                series_potential=args.series)
+            lines = ["Niche score: %.1f/100 (grade %s)"
+                     % (result["score"], result["grade"])]
+            lines += ["  " + line for line in result["explanation"]]
+            lines += ["  warning: " + w for w in result["warnings"]]
+            lines.append(result["disclaimer"])
+            emit(result, lines)
+            return EXIT_OK
+        if args.market_command == "seeds":
+            result = market_mod.spanish_seeds(args.category)
+            lines = ["Spanish seed phrases (verify via autocomplete on "
+                     "amazon.es / amazon.com.mx):"]
+            for category, phrases in result["seeds"].items():
+                lines.append("[%s]" % category)
+                lines += ["  " + phrase for phrase in phrases]
+            lines.append("Vocabulary ES vs MX:")
+            lines += ["  %s: %s / %s" % (n["concept"], n["spain"],
+                                         n["mexico"])
+                      for n in result["vocabulary_notes"]]
+            lines.append(result["note"])
+            emit(result, lines)
+            return EXIT_OK
+        if args.market_command == "royalty":
+            result = market_mod.royalty_estimate(
+                args.price, args.print_cost, rate=args.rate)
+            emit(result, [
+                "Royalty per copy: %.2f (%.0f%% of %.2f - print cost %.2f)"
+                % (result["royalty_per_copy"], result["rate"] * 100,
+                   result["price"], result["print_cost"]),
+                "Break-even price: %.2f" % result["break_even_price"],
+                result["note"]])
+            return EXIT_OK
+        if args.market_command == "checklist":
+            items = market_mod.METADATA_CHECKLIST
+            emit({"checklist": items},
+                 ["Pre-publish metadata checklist:"]
+                 + ["  [ ] " + item for item in items])
+            return EXIT_OK
+    except ValueError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return EXIT_USAGE
+    print("error: choose a market subcommand "
+          "(markets, calendar, keywords, niche, seeds, royalty, checklist)",
+          file=sys.stderr)
+    return EXIT_USAGE
 
 
 def _expand_paths(raw_paths: Sequence[str], recursive: bool,
@@ -144,6 +316,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
+
+    if args.command == "market":
+        return _run_market(args)
 
     if args.command == "profiles":
         if args.format == "json":

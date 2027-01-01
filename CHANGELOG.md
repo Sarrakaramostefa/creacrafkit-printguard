@@ -6,6 +6,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Added
+- Optional offline market-research companion (`printguard market`),
+  requested 2027-01-01; the PDF checker is unchanged. No scraping and
+  no invented Amazon data: niche scores combine only user-supplied
+  research numbers with a printed, transparent formula.
+  - `market markets`: 17 KDP storefronts (union of the 13 Kindle
+    eBook and 14 paperback stores, which differ: BR/MX/IN are
+    eBook-only, IE/BE/PL/SE paperback-only) with
+    domain/language/currency and format support, verified
+    2027-01-01 against KDP help (see docs/market.md).
+  - `market calendar --market ES --year 2027`: fixed/movable occasion
+    dates per market (Mother's/Father's Day variants, Día de Reyes,
+    Día del Libro, back-to-school windows, Halloween, Christmas, ...)
+    with computed publish-by dates 60-90 days ahead (`--lead-days`
+    for a single lead time). Lunar observances are not computed.
+  - `market keywords`: validates the 7 backend slots (length,
+    duplicates, title-word waste, subjective/temporary claims in
+    EN/ES/FR/DE basics, quotes/HTML).
+  - `market niche`: weighted score (demand, competition, reviews
+    barrier, price, difficulty, seasonality, series potential) with
+    per-factor explanation and warnings, labeled an estimate.
+  - `market seeds`: Spanish keyword seed phrases for kids
+    coloring/activity niches, labeled examples to verify manually via
+    autocomplete, with ES-vs-MX vocabulary notes.
+  - `market royalty` (paperback estimate from a user-supplied
+    print cost and rate: 50% at/below and 60% at/above the
+    per-marketplace price threshold, 40% Expanded
+    Distribution, verified 2027-01-01) and `market checklist`
+    (pre-publish metadata).
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
