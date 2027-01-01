@@ -30,6 +30,7 @@ from typing import Any, Optional
 from . import color_checks as color_mod
 from . import geometry as geometry_mod
 from . import page_checks as page_checks_mod
+from . import rtl_checks as rtl_mod
 from .profiles import Profile
 
 POINTS_PER_INCH = 72.0
@@ -93,6 +94,8 @@ class FileReport:
         default_factory=lambda: {"enabled": False})
     color: dict[str, Any] = field(
         default_factory=lambda: {"enabled": False})
+    rtl: dict[str, Any] = field(
+        default_factory=lambda: {"enabled": False})
     fonts: list[dict[str, Any]] = field(default_factory=list)
     images: list[dict[str, Any]] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
@@ -127,6 +130,7 @@ class FileReport:
             "pages": self.pages,
             "page_checks": self.page_checks,
             "color": self.color,
+            "rtl": self.rtl,
             "fonts": self.fonts,
             "images": self.images,
             "issue_counts": self.counts(),
@@ -539,7 +543,11 @@ def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
     trim_box = reference
     trim_source = size_source
     bleed_pt = profile.bleed_in * POINTS_PER_INCH / user_unit
-    gutter_side = "left" if page_no % 2 == 1 else "right"
+    # RTL books reverse pagination: odd pages are left-hand pages
+    # (gutter right), even pages right-hand (gutter left). This also
+    # flips which display edge is the bleed outside edge below.
+    gutter_side = ("right" if page_no % 2 == 1 else "left") if profile.rtl \
+        else ("left" if page_no % 2 == 1 else "right")
     outside_side = "right" if gutter_side == "left" else "left"
 
     if coords["trim"] is None and profile.bleed_in > 0:
@@ -614,6 +622,7 @@ def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
         "gutter_margin_in": gutter, "bleed_in": profile.bleed_in,
         "bleed_edges": bleed_edges, "rule_basis": basis,
         "source_url": source_url, "source_checked": source_checked,
+        "rtl": profile.rtl,
     }
 
 # --------------------------------------------------------------------------
@@ -762,12 +771,17 @@ def check_pdf(path: Path, profile: Profile,
                        f"KDP minimum margins for {report.page_count} pages: "
                        f"inside (gutter) {gutter:g} in, top/bottom/outside "
                        f"{outside_margin_in(profile.bleed_in > 0):g} in. "
+                       + ("RTL pagination: odd pages are left-hand "
+                          "(gutter on the right), even pages "
+                          "right-hand (gutter on the left). "
+                          if profile.rtl else "")
                        + ("Content position is measured per page "
                           "(content_geometry in the JSON report)."
                           if profile.content_geometry else
                           "Content position is not measured "
                           "(enable --content-geometry to measure it)."),
                        details={"gutter_margin_in": gutter,
+                                "rtl": profile.rtl,
                                 "outside_margin_in": outside_margin_in(profile.bleed_in > 0),
                                 "source_url": profile.source_url,
                                 "source_checked": profile.source_checked})
@@ -931,9 +945,12 @@ def check_pdf(path: Path, profile: Profile,
                 required_sides = dict(margins_pt)
                 if profile.provider == "kdp-interior":
                     # Interior bleed is on top/bottom/outside only; the
-                    # gutter edge (left on odd pages, right on even,
-                    # left-to-right books) needs no bleed.
-                    inside = "left" if page_no % 2 == 1 else "right"
+                    # gutter edge needs no bleed. It is left on odd
+                    # pages / right on even in LTR books, reversed
+                    # (right on odd, left on even) in RTL books.
+                    inside = (("right" if page_no % 2 == 1 else "left")
+                              if profile.rtl else
+                              ("left" if page_no % 2 == 1 else "right"))
                     required_sides.pop(inside, None)
                 short = {side: _round(v / 72, 4) for side, v in required_sides.items()
                          if v < required_pt - tolerance_pt}
@@ -1140,6 +1157,18 @@ def check_pdf(path: Path, profile: Profile,
                          "certainty": font["embedding_certainty"],
                          "pages": font["pages"]},
             )
+
+    # Arabic/RTL checks (v0.7.0): detection always runs; profile.rtl
+    # reverses gutter/bleed sides above and enables the metadata and
+    # page-order findings. Fonts are final here, so embedding
+    # verdicts for fonts on Arabic pages can be reused.
+    rtl_summary, rtl_issues = rtl_mod.analyze(
+        reader, pages, report.fonts,
+        rtl=profile.rtl, provider=profile.provider)
+    report.rtl = rtl_summary
+    for code, severity, message, page_no, details in rtl_issues:
+        report.add(code, severity, message, page=page_no,
+                   details=details)
 
     if profile.min_image_dpi is not None:
         for image in report.images:

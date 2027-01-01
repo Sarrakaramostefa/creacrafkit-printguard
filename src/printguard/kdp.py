@@ -55,6 +55,21 @@ above: bleed objects must extend 0.125 in past the trim line on the
 top, bottom, and outside edges; top/bottom/outside margins are at
 least 0.25 in without bleed and 0.375 in with bleed; the inside
 (gutter) margin follows GUTTER_TABLE below.
+Arabic / RTL language support verified 2027-01-01:
+- Book Supported Languages (G200673300): Arabic is "(eBook only)";
+  eBook-only content cannot be converted into a paperback; standard
+  color distribution for RTL paperbacks is limited to Amazon.co.jp.
+- Arabic (GUQT4C8J6RR6V8TY): "Paperback publishing for the Arabic
+  language isn't currently available." Arabic eBooks must be set
+  right-to-left and reflowable; review in Kindle Previewer.
+- Save Your Manuscript File (G202145060): RTL paperback printing
+  only in Hebrew, Yiddish and Japanese (standard color option not
+  available for those languages); embed all fonts, fully rather
+  than subsets recommended.
+- Fix Formatting Issues (G201834260): RTL books have odd page
+  numbers on left pages, even on right (gutter reversed vs LTR).
+See rtl_checks.py; kdp-paperback-rtl is therefore a Hebrew/Yiddish/
+Japanese profile, not an Arabic paperback route.
 Paper thickness factors (inches per page) are the values KDP publishes in
 its paperback cover / submission guidance, cross-checked 2027-01-01.
 """
@@ -75,6 +90,13 @@ KDP_COVER_SOURCE_URL = (
     "https://kdp.amazon.com/en_US/help/topic/G201953020")
 KDP_FONTS_SOURCE_URL = (
     "https://kdp.amazon.com/en_US/help/topic/G202145450")
+KDP_LANGUAGES_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/G200673300")
+KDP_ARABIC_SOURCE_URL = (
+    "https://kdp.amazon.com/en_US/help/topic/GUQT4C8J6RR6V8TY")
+# RTL paperback printing languages (verified 2027-01-01); Arabic is
+# eBook only and has no KDP paperback route.
+KDP_RTL_PAPERBACK_LANGUAGES = ("Hebrew", "Yiddish", "Japanese")
 
 BLEED_IN = 0.125
 # Verified 2027-01-01 (see module docstring): minimum font size and

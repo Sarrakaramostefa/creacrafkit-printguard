@@ -10,5 +10,6 @@
   "require_embedded_fonts": true,
   "allow_mixed_page_sizes": false,
   "max_file_size_mb": 200,
-  "max_pages": 2000
+  "max_pages": 2000,
+  "rtl": false
 }

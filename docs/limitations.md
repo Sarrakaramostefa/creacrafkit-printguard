@@ -49,8 +49,8 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
     content hidden only by a clip or transparency is still measured,
     and content painted only through those constructs is missed.
   - Content coordinates are assumed to share the page boxes' coordinate
-    system (true for the usual zero-origin MediaBox). Left-to-right
-    pagination is assumed for the gutter side.
+    system (true for the usual zero-origin MediaBox). The gutter
+    side follows the profile's pagination (`rtl` reverses it).
   - Because of this, margin findings are warnings; only text crossing
     the trim edge is an error. Barcode area and image sharpness beyond
     DPI are still not checked.
@@ -92,5 +92,21 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   trim (folio-only counts as blank; a page painted only through
   unmodelled constructs can read as blank). Single-sided assumes
   left-to-right leaves from `--single-sided-start`.
+- **Arabic / RTL** (v0.7.0) counts *extractable* text only (pypdf
+  `extract_text` / ToUnicode, capped at 1,000,000 chars per page,
+  truncation reported): Arabic set as outlines or images, or
+  without a usable ToUnicode map, is not counted, and a clean
+  result does not prove the rendered Arabic is correct. Extraction
+  order is not reading order (extractors commonly reverse RTL
+  runs), so page/reading order cannot be proved — only
+  first/last-page Arabic presence is reported. Whether an embedded
+  font contains Arabic glyphs, and whether shaping (joining,
+  ligatures, bidi, tashkeel placement) is correct, is not
+  verified; only embedding status of fonts declared on Arabic
+  pages is reused. Catalog `/Lang` / ViewerPreferences `R2L` are
+  screen/accessibility metadata that print providers ignore (KDP
+  asks for no metadata), hence info severity. RTL geometry
+  assumes the whole book is RTL from page 1; mixed-direction
+  books and cover wraparound mirroring are not modelled.
 - **Directory scans** do not follow symlinked subdirectories, and the
   same file passed twice is checked once.

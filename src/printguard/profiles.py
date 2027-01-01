@@ -82,6 +82,17 @@ class Profile:
     color_check: bool = False
     min_font_pt: Optional[float] = 7.0
     min_line_pt: Optional[float] = 0.75
+    # Arabic / RTL checks (v0.7.0): rtl reverses pagination
+    # expectations -- odd pages are left-hand pages with the gutter
+    # on the right, even pages right-hand with the gutter on the
+    # left -- which flips the content-geometry gutter side, the
+    # bleed outside edge and the insufficient-bleed inside edge.
+    # Arabic script detection itself always runs (see rtl_checks.py);
+    # rtl additionally enables the metadata expectation and
+    # page-order information. KDP verified 2027-01-01: Arabic is
+    # eBook only (no Arabic paperback), RTL paperback printing is
+    # supported only in Hebrew, Yiddish and Japanese.
+    rtl: bool = False
 
     def validate(self) -> "Profile":
         if (self.trim_width_in is None) != (self.trim_height_in is None):
@@ -136,7 +147,7 @@ class Profile:
                 raise ProfileError(f"{label} must be a positive integer or null")
         for label in ("content_geometry", "crop_mark_check",
                       "blank_page_check", "white_border_check",
-                      "single_sided", "color_check"):
+                      "single_sided", "color_check", "rtl"):
             if not isinstance(getattr(self, label), bool):
                 raise ProfileError(f"{label} must be true or false")
         if (not isinstance(self.single_sided_start_page, int)
@@ -209,6 +220,33 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         white_border_check=True,
         color_check=True,
     ),
+    "kdp-paperback-rtl": Profile(
+        name="kdp-paperback-rtl",
+        description=(
+            "Amazon KDP RTL paperback interior: same rules as "
+            "kdp-paperback with right-to-left pagination (odd pages "
+            "left-hand, gutter on the right; even pages right-hand, "
+            "gutter on the left). KDP supports RTL paperback "
+            "printing only in Hebrew, Yiddish and Japanese, and "
+            "Arabic paperback publishing isn't currently available "
+            "(Arabic is eBook only) -- verified 2027-01-01 against "
+            "KDP help; not a guarantee of acceptance. Set trim "
+            "with --trim."
+        ),
+        bleed_in=0.125,
+        min_image_dpi=300.0,
+        provider="kdp-interior",
+        source_url="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6",
+        source_checked="2027-01-01",
+        min_pages=24,
+        require_even_pages=True,
+        content_geometry=True,
+        crop_mark_check=True,
+        blank_page_check=True,
+        white_border_check=True,
+        color_check=True,
+        rtl=True,
+    ),
     "kdp-cover": Profile(
         name="kdp-cover",
         description=(
@@ -263,6 +301,7 @@ _BOOL_FIELDS = {
     "white_border_check",
     "single_sided",
     "color_check",
+    "rtl",
     "require_bleed_box",
     "require_embedded_fonts",
     "allow_mixed_page_sizes",

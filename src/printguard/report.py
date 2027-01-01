@@ -64,6 +64,13 @@ def build_payload(reports: list[FileReport], profile: Profile) -> dict[str, Any]
             "Content geometry (when enabled) is in pages[]."
             "content_geometry with distances to trim in mm; text width "
             "may be approximate and clipping paths are not modelled.",
+            "Arabic/RTL check is in the per-file rtl section: "
+            "extractable-text Arabic/presentation-form counts and "
+            "pages, catalog /Lang and ViewerPreferences direction, "
+            "fonts on Arabic pages. KDP basis verified 2027-01-01: "
+            "Arabic is eBook only (no Arabic paperback); RTL "
+            "paperback printing only in Hebrew, Yiddish, Japanese. "
+            "Extraction order is not reading order.",
             "Color check (when enabled) is in the per-file color "
             "section: painted color-space families with pages, "
             "transparency/overprint, OutputIntents, small-text and "
@@ -114,6 +121,18 @@ def render_text(reports: list[FileReport], profile: Profile) -> str:
                 + f" | thin lines: {report.color['thin_lines']['count']}"
                 + f" | transparency: "
                   f"{report.color['transparency']['count']}")
+        if report.rtl.get("enabled") and (
+                report.rtl["rtl"] or report.rtl["arabic_chars"]
+                or report.rtl["presentation_form_chars"]):
+            lines.append(
+                "  rtl: " + ("RTL pagination" if report.rtl["rtl"]
+                             else "LTR pagination")
+                + f" | Arabic chars: {report.rtl['arabic_chars']}"
+                + " | presentation forms: "
+                + f"{report.rtl['presentation_form_chars']}"
+                + " | Arabic pages: "
+                + (", ".join(str(p) for p in
+                             report.rtl["arabic_pages"][:20]) or "none"))
         for issue in report.issues:
             where = f" (page {issue.page})" if issue.page else ""
             lines.append(f"  {issue.severity.upper():7s} "
@@ -177,6 +196,20 @@ def render_html(reports: list[FileReport], profile: Profile) -> str:
                 + _esc(report.color["thin_lines"]["count"])
                 + " &middot; Transparency: "
                 + _esc(report.color["transparency"]["count"]) + "</p>")
+        if report.rtl.get("enabled") and (
+                report.rtl["rtl"] or report.rtl["arabic_chars"]
+                or report.rtl["presentation_form_chars"]):
+            parts.append(
+                "<p>RTL: " + _esc("RTL pagination" if report.rtl["rtl"]
+                                   else "LTR pagination")
+                + " &middot; Arabic chars: "
+                + _esc(report.rtl["arabic_chars"])
+                + " &middot; Presentation forms: "
+                + _esc(report.rtl["presentation_form_chars"])
+                + " &middot; Arabic pages: "
+                + _esc(", ".join(str(p) for p in
+                                 report.rtl["arabic_pages"][:20])
+                       or "none") + "</p>")
         if report.pages:
             parts.append("<table><tr><th scope='col'>Page</th><th scope='col'>Size (in)</th>"
                          "<th scope='col'>Size (mm)</th><th scope='col'>TrimBox</th>"

@@ -6,6 +6,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
+### Added
+- Arabic / RTL checks. Arabic script detection always runs on
+  extractable text (pypdf `extract_text`, per-page failure/
+  truncation reported): Arabic block U+0600-06FF plus Supplement/
+  Extended-B/Extended-A counts and pages, presentation-form
+  (U+FB50-FDFF / U+FE70-FEFF, U+FEFF excluded) warning
+  `arabic_presentation_forms`, fonts-on-Arabic-pages embedding
+  warning `arabic_font_not_embedded` (glyph coverage not
+  verified), catalog `/Lang ar*` and ViewerPreferences
+  `Direction R2L` detection (`rtl_metadata_missing`, info/
+  heuristic), first/last-page Arabic presence
+  (`rtl_page_order_info`; reading order cannot be proved from
+  extraction order), and a per-file JSON `rtl` section.
+  `--rtl` / `--no-rtl` and profile key `rtl` reverse pagination
+  (odd pages left-hand, gutter right; even right-hand, gutter
+  left) across content geometry, bleed outside edge and
+  insufficient-bleed inside edge, with messages naming the
+  reversed side; single-sided/blank logic unaffected. New
+  `kdp-paperback-rtl` profile (kdp-paperback rules + `rtl`).
+  - KDP basis verified 2027-01-01 (Book Supported Languages
+    G200673300; Arabic GUQT4C8J6RR6V8TY; Save Your Manuscript
+    File G202145060; Fix Formatting Issues G201834260): Arabic
+    is eBook only and "paperback publishing for the Arabic
+    language isn't currently available", so `kdp-paperback-rtl`
+    targets the RTL paperback languages KDP supports (Hebrew,
+    Yiddish, Japanese; standard color option not available for
+    them, standard color distribution for RTL paperbacks limited
+    to Amazon.co.jp), and Arabic text in a KDP paperback profile
+    warns `arabic_kdp_paperback_unsupported`. Arabic eBooks must
+    be RTL and reflowable (Kindle Previewer); no RTL-specific
+    Print Previewer limitation was found on KDP help that day,
+    so none is claimed. Embed all fonts fully (not subsets);
+    KDP asks for no metadata, hence metadata findings are info.
+
 ## [0.6.0] - 2027-01-01
 
 ### Added

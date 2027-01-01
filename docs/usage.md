@@ -39,6 +39,7 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--color-check` / `--no-color-check` | Color-space inventory, transparency/overprint, small-text/thin-line warnings (default on for `kdp-paperback`, `kdp-cover`, `coloring-book`) |
 | `--min-font-pt PT` | Small-text threshold (default 7; `0` disables; setting it enables the color check) |
 | `--min-line-pt PT` | Thin-line threshold (default 0.75; `0` disables; setting it enables the color check) |
+| `--rtl` / `--no-rtl` | RTL pagination: odd pages left-hand, gutter right (default on for `kdp-paperback-rtl`; Arabic detection always runs) |
 | `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
 
 ## Exit codes
@@ -73,5 +74,8 @@ bounding boxes and distances to trim in mm. Page checks add
 pattern) when enabled. The color check adds a per-file `color`
 section (painted families with counts/pages/sources, transparency,
 overprint, OutputIntents, small-text/thin-line aggregates with rule
-basis and source). Issue codes are stable
+basis and source). The per-file `rtl` section carries Arabic /
+presentation-form counts and pages, catalog `/Lang` and
+ViewerPreferences direction, fonts on Arabic pages, and the KDP
+Arabic basis (eBook only, verified 2027-01-01). Issue codes are stable
 API; see [checks.md](checks.md).

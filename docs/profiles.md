@@ -8,6 +8,7 @@ A profile is a set of generic print expectations. Built-ins:
 | `interior-bw` | 6 × 9 | 0 | — | 300 | required |
 | `coloring-book` | 8.5 × 11 | 0.125 | warning if missing | 300 | required |
 | `kdp-paperback` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
+| `kdp-paperback-rtl` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
 | `kdp-cover` | `--trim` + `--page-count` | 0.125 | warning if missing | 300 | required |
 | `cover` | — (use `--trim`) | 0.125 | error if missing | 300 | required |
 
@@ -99,3 +100,19 @@ keys; `--color-check` / `--no-color-check`, `--min-font-pt PT` and
 defaults are KDP's verified minimums (2027-01-01); on non-KDP
 profiles, or when changed, findings are labelled heuristic. See
 [checks.md](checks.md#color-check-v060).
+
+## Arabic / RTL (v0.7.0)
+
+`rtl` (bool) is a profile key; `--rtl` / `--no-rtl` override per
+run. It reverses pagination: odd pages left-hand (gutter right),
+even pages right-hand (gutter left), flipping the
+content-geometry gutter side, the bleed outside edge and the
+insufficient-bleed inside edge. Arabic script detection always
+runs regardless; `rtl` additionally enables the metadata and
+page-order findings. `kdp-paperback-rtl` is `kdp-paperback` with
+`rtl: true`, for the RTL paperback languages KDP supports —
+Hebrew, Yiddish and Japanese (verified 2027-01-01). Arabic is
+eBook only on KDP and Arabic paperback publishing isn't currently
+available, so there is deliberately no Arabic KDP paperback
+profile; use `--rtl` with a generic/custom profile for Arabic
+print with another provider. See [checks.md](checks.md#arabic--rtl-v070).

@@ -217,3 +217,60 @@ Effective line width = `w` x CTM scale x /UserUnit for stroked
 paths (hairline 0 counts; white-painted strokes excluded;
 crop-mark-like lines included in the aggregate). See
 [limitations.md](limitations.md) for what is not modelled.
+
+## Arabic / RTL (v0.7.0)
+
+Arabic script detection always runs on extractable text (pypdf
+`extract_text` / ToUnicode); `--rtl` / `--no-rtl` (profile key
+`rtl`, default on only for `kdp-paperback-rtl`) reverses pagination
+expectations: odd pages are left-hand pages with the gutter on the
+right, even pages right-hand with the gutter on the left. That
+flips the content-geometry gutter side, the bleed outside edge and
+the insufficient-bleed inside edge, and every affected message
+names the reversed side. Single-sided and blank-page logic are
+unaffected (alternation does not depend on direction). Per-file
+detail is in the JSON report under `rtl`: Arabic /
+presentation-form / Hebrew counts and pages, per-page extraction
+status, first/last-page Arabic presence, catalog `/Lang` and
+ViewerPreferences direction, fonts on Arabic pages with embedding
+verdicts, and the KDP basis below.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `arabic_presentation_forms` | warning | Presentation-form chars (U+FB50-FDFF / U+FE70-FEFF) in extractable text; breaks search/copy/re-shaping (heuristic) |
+| `arabic_font_not_embedded` | warning | Arabic pages use a font without confirmed embedding, or declare no font (heuristic; glyph coverage not verified) |
+| `arabic_kdp_paperback_unsupported` | warning | Arabic text in a KDP paperback profile: Arabic is eBook only on KDP (verified rule, source in finding) |
+| `arabic_text_detected` | info | Arabic text in an LTR profile; re-run with `--rtl` if the book is RTL |
+| `rtl_metadata_missing` | info | RTL book without `/Lang ar*` and/or ViewerPreferences `Direction R2L` (heuristic; print providers ignore it) |
+| `rtl_page_order_info` | info | RTL pagination assumed; first/last-page Arabic presence; reading order cannot be proved |
+| `rtl_text_extraction_partial` | warning | Extraction failed/truncated on some pages in RTL mode; counts may be incomplete |
+
+Rule basis, verified 2027-01-01 against KDP's official help.
+Book Supported Languages
+(<https://kdp.amazon.com/en_US/help/topic/G200673300>): Arabic is
+"(eBook only)", eBook-only content cannot be converted into a
+paperback, standard color distribution for RTL paperbacks is
+limited to Amazon.co.jp. Arabic
+(<https://kdp.amazon.com/en_US/help/topic/GUQT4C8J6RR6V8TY>):
+"Paperback publishing for the Arabic language isn't currently
+available"; Arabic eBooks must be set right-to-left (LTR files are
+rejected), should be reflowable text, reviewed in Kindle
+Previewer. Save Your Manuscript File
+(<https://kdp.amazon.com/en_US/help/topic/G202145060>): RTL
+paperback printing only in Hebrew, Yiddish and Japanese (standard
+color option not available for those languages); embed all fonts,
+fully rather than subsets recommended; submitted files should not
+contain metadata. Fix Paperback and Hardcover Formatting Issues
+(<https://kdp.amazon.com/en_US/help/topic/G201834260/>): RTL books
+have odd numbers on left pages, even on right. No KDP page found
+on 2027-01-01 states a Print Previewer limitation specific to RTL
+paperbacks, so none is claimed. `kdp-paperback-rtl` therefore
+targets Hebrew/Yiddish/Japanese; for Arabic print use another
+printer, and for KDP use the Arabic eBook route.
+
+Unicode basis: Arabic block U+0600-06FF, Arabic Supplement
+U+0750-077F, Arabic Extended-B U+0870-089F, Arabic Extended-A
+U+08A0-08FF count as Arabic; Arabic Presentation Forms-A
+U+FB50-FDFF and Forms-B U+FE70-FEFF are compatibility contextual
+forms, not needed for coding text (U+FEFF, the byte order mark,
+is excluded). See [limitations.md](limitations.md).

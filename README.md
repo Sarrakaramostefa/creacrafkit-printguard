@@ -56,6 +56,19 @@ anywhere, and no account or API key is needed.
   transparency, text >= 7 pt, lines >= 0.75 pt. Interior RGB is info only
   (KDP states no explicit interior RGB rule); no rich-black formula is
   presented as a KDP rule, because KDP publishes none.
+- **Arabic / RTL** — extractable-text Arabic detection (Arabic
+  block U+0600–06FF plus Supplement/Extended; presentation forms
+  U+FB50–FDFF / U+FE70–FEFF flagged because they break search and
+  re-shaping), fonts-on-Arabic-pages embedding, catalog `/Lang` and
+  ViewerPreferences `Direction R2L` detection, and `--rtl`
+  pagination (odd pages left-hand, gutter on the right) reversing
+  content-geometry gutter and bleed sides. JSON `rtl` section.
+  KDP basis verified 2027-01-01: **Arabic is eBook only on KDP —
+  paperback publishing for Arabic isn't currently available**;
+  RTL paperback printing is supported only in Hebrew, Yiddish and
+  Japanese, which is what `kdp-paperback-rtl` is for. Arabic text
+  checked against a KDP paperback profile warns
+  (`arabic_kdp_paperback_unsupported`).
 - **Batch mode** — check many files or a whole folder at once.
 - **Reports** — human-readable text, machine-readable JSON, standalone HTML.
 - **CI-friendly exit codes** — `0` pass, `1` check errors, `2` usage/input error.
@@ -92,7 +105,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.6.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.7.0 — profile: coloring-book
 Overall: WARN (1 file(s), 0 error(s), 1 warning(s), 0 info)
 
 [WARN] sample.pdf
@@ -112,6 +125,7 @@ Note: generic preflight only; this does not guarantee acceptance by any print pr
 | `coloring-book` | 8.5 × 11 in | 0.125 in | 300 | Activity/coloring interior |
 | `cover` | set with `--trim` | 0.125 in (required) | 300 | Cover width depends on spine; no fixed trim |
 | `kdp-paperback` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP interior: min 24 pp, even count, gutter by page count, content geometry on |
+| `kdp-paperback-rtl` | set with `--trim` | 0.125 in (3 edges) | 300 | As `kdp-paperback`, RTL pagination (gutter reversed). KDP RTL paperback: Hebrew/Yiddish/Japanese only — **not** Arabic (eBook only) |
 | `kdp-cover` | `--trim` + `--page-count` | 0.125 in | 300 | KDP wraparound cover + spine verification |
 
 Generic presets use common sizes. The `kdp-*` profiles encode Amazon
@@ -139,7 +153,8 @@ Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
 (content vs trim/safe/gutter; heuristic margins outside the KDP
 profile, labelled as such), `--crop-marks`, `--blank-pages`,
 `--white-border`, `--single-sided`, `--color-check` (each with a
-`--no-...` form), `--min-font-pt` / `--min-line-pt` (0 disables).
+`--no-...` form), `--min-font-pt` / `--min-line-pt` (0 disables),
+`--rtl` / `--no-rtl` (RTL pagination; Arabic detection always runs).
 
 Encrypted PDF? Pass the password through an environment variable (never as a
 CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.

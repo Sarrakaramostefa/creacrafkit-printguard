@@ -80,6 +80,31 @@ def _font_dict(writer: PdfWriter, kind: str) -> DictionaryObject:
     return font
 
 
+def _unicode_font_dict(writer: PdfWriter, kind: str,
+                       text: str) -> tuple:
+    """Font dict with ToUnicode CMap; returns (font, hex Tj string)."""
+    chars = sorted(set(text))
+    if len(chars) > 255:  # pragma: no cover - test helper guard
+        raise ValueError("unicode_text supports at most 255 distinct chars")
+    codes = {char: index + 1 for index, char in enumerate(chars)}
+    cmap = (
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\n"
+        "begincmap\n/CIDSystemInfo << /Registry (Adobe) "
+        "/Ordering (UCS) /Supplement 0 >> def\n"
+        "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+        "1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+        f"{len(chars)} beginbfchar\n"
+        + "".join(f"<{codes[c]:02X}> <{ord(c):04X}>\n" for c in chars)
+        + "endbfchar\nendcmap\n"
+        "CMapName currentdict /CMap defineresource pop\nend\nend\n")
+    to_unicode = DecodedStreamObject()
+    to_unicode.set_data(cmap.encode("ascii"))
+    font = _font_dict(writer, kind)
+    font[NameObject("/Encoding")] = NameObject("/WinAnsiEncoding")
+    font[NameObject("/ToUnicode")] = writer._add_object(to_unicode)
+    return font, "".join(f"{codes[c]:02X}" for c in text)
+
+
 def make_pdf(
     path: Path,
     pages: Optional[list[dict]] = None,
@@ -111,6 +136,16 @@ def make_pdf(
     color_spaces          {"/CS1": ["/Separation", "/Spot", ...]}
                           named ColorSpace resources (names/numbers)
     output_intent         True to add a catalog /OutputIntents entry
+    unicode_text          arbitrary Unicode text (e.g. Arabic) drawn
+                          via a simple font with a ToUnicode CMap
+                          mapping one-byte codes to the characters;
+                          extraction then returns the exact code
+                          points (order may be reversed for RTL)
+    unicode_font          font kind for unicode_text (default
+                          "embedded"; same kinds as font)
+    catalog_lang          catalog /Lang value, e.g. "ar-EG"
+    viewer_direction      catalog /ViewerPreferences /Direction,
+                          e.g. "R2L"
     """
     writer = PdfWriter()
     for spec in pages or [{}]:
@@ -144,6 +179,19 @@ def make_pdf(
             content += (
                 f"BT /F1 {size:g} Tf {tx * INCH:g} {ty * INCH:g} Td "
                 f"({text}) Tj ET\n"
+            ).encode("ascii")
+        if spec.get("unicode_text"):
+            font, hex_text = _unicode_font_dict(
+                writer, spec.get("unicode_font", "embedded"),
+                spec["unicode_text"])
+            fonts = resources.get("/Font") or DictionaryObject()
+            fonts[NameObject("/F2")] = writer._add_object(font)
+            resources[NameObject("/Font")] = fonts
+            tx, ty = spec.get("text_at_in", (1.0, 10.0))
+            size = spec.get("font_size", 24)
+            content += (
+                f"BT /F2 {size:g} Tf {tx * INCH:g} {ty * INCH:g} Td "
+                f"<{hex_text}> Tj ET\n"
             ).encode("ascii")
         if spec.get("image_px"):
             px_w, px_h = spec["image_px"]
@@ -248,6 +296,18 @@ def make_pdf(
         })
         writer._root_object[NameObject("/OutputIntents")] = ArrayObject(
             [writer._add_object(intent)])
+    for spec in pages or [{}]:
+        if spec.get("catalog_lang"):
+            writer._root_object[NameObject("/Lang")] = _text_string(
+                spec["catalog_lang"])
+            break
+    for spec in pages or [{}]:
+        if spec.get("viewer_direction"):
+            prefs = DictionaryObject()
+            prefs[NameObject("/Direction")] = NameObject(
+                "/" + spec["viewer_direction"].lstrip("/"))
+            writer._root_object[NameObject("/ViewerPreferences")] = prefs
+            break
     if password:
         writer.encrypt(user_password=password)
     with Path(path).open("wb") as handle:

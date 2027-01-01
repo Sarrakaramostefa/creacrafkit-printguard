@@ -8,11 +8,17 @@ PrintGuard is an early MVP. Direction, in rough priority order:
   filled-shape crop marks, cover white-border geometry.
 - ~~Content-geometry check (content vs trim/safe/gutter)~~ shipped in
   v0.4.0. Follow-ups: clipping-path and inline-image modelling, cover
-  safe-area geometry for `kdp-cover`, right-to-left pagination option.
+  safe-area geometry for `kdp-cover`,
+  ~~right-to-left pagination option~~ shipped in v0.7.0.
 - ~~Color-space checks (RGB vs CMYK) for images and vector content,
   transparency / overprint warnings, small-text / thin-line
   warnings~~ shipped in v0.6.0. Follow-ups: total ink coverage,
   inline-image and pattern-stream inventory.
+- ~~Arabic/RTL checks~~ shipped in v0.7.0 (Arabic detection,
+  presentation forms, RTL gutter/bleed reversal,
+  `kdp-paperback-rtl` for Hebrew/Yiddish/Japanese; Arabic is
+  eBook only on KDP). Follow-ups: mixed-direction books, RTL
+  cover wraparound mirroring.
 - PDF/X and PDF/A identification (reporting only, no conversion).
 - ~~Spine-width helper~~ shipped in v0.2.0 with KDP profiles.
 

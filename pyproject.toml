@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "creacrafkit-printguard"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local PDF preflight checks for print publishing (trim, bleed, fonts, image DPI)"
 readme = "README.md"
 license = { text = "MIT" }

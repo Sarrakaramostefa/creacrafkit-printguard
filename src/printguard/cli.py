@@ -148,6 +148,21 @@ def build_parser() -> argparse.ArgumentParser:
                             "minimum; 0 disables). Setting it "
                             "enables the color check unless "
                             "--no-color-check.")
+    check.add_argument("--rtl", dest="rtl", action="store_true",
+                       default=None,
+                       help="Right-to-left book: odd pages are "
+                            "left-hand (gutter on the right), even "
+                            "pages right-hand; reverses gutter/bleed "
+                            "sides and enables RTL metadata/page-"
+                            "order findings. Arabic script detection "
+                            "always runs. Default on for "
+                            "kdp-paperback-rtl (KDP RTL paperback: "
+                            "Hebrew/Yiddish/Japanese only; Arabic "
+                            "paperback isn't available on KDP).")
+    check.add_argument("--no-rtl", dest="rtl", action="store_false",
+                       default=None,
+                       help="Left-to-right pagination (default "
+                            "except kdp-paperback-rtl).")
     check.add_argument("--single-sided-start", type=int, default=None,
                        metavar="PAGE",
                        help="First art page of the single-sided "
@@ -452,6 +467,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         value = getattr(args, dest)
         if value is not None:
             setattr(profile, dest, value)
+    if args.rtl is not None:
+        profile.rtl = args.rtl
     if args.single_sided_start is not None:
         profile.single_sided_start_page = args.single_sided_start
     if args.color_check is not None:

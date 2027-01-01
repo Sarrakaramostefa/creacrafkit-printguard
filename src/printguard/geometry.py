@@ -32,8 +32,12 @@ margins are at least 0.25 in without bleed and 0.375 in with bleed; the
 inside (gutter) margin depends on page count (0.375-0.875 in); text must
 stay within the margins and may not bleed; in left-to-right books odd
 pages are right-hand pages (gutter on the left) and even pages are
-left-hand pages (gutter on the right). For non-KDP profiles the same
-numbers are only heuristic defaults and are labelled as such.
+left-hand pages (gutter on the right). Right-to-left books reverse
+this (KDP RTL pagination, verified 2027-01-01: odd numbers on left
+pages, even numbers on right pages), so with rtl=True odd pages have
+the gutter on the right and even pages on the left; every margin and
+bleed-edge message then names the reversed side. For non-KDP profiles
+the same numbers are only heuristic defaults and are labelled as such.
 """
 
 from __future__ import annotations
@@ -610,13 +614,16 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
                           bleed_edges: set, rule_basis: str,
                           source_url: Optional[str] = None,
                           source_checked: Optional[str] = None,
+                          rtl: bool = False,
                           collected: Optional[tuple] = None) -> tuple:
     """Measure one page; return (detail dict, issue tuples).
 
     Issue tuples are (code, severity, message, details); the caller adds
     the page number. ``bleed_edges`` uses display-edge names
-    (left/right/top/bottom after /Rotate). Left-to-right book assumed:
-    odd pages are right-hand (gutter left), even pages left-hand.
+    (left/right/top/bottom after /Rotate). Left-to-right book by
+    default: odd pages are right-hand (gutter left), even pages
+    left-hand. With ``rtl=True`` the sides reverse: odd pages are
+    left-hand (gutter right), even pages right-hand (gutter left).
     """
     if collected is not None:
         _elements, status, state = collected
@@ -624,7 +631,8 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
         _elements, status, state = collect_page_elements(page, resources)
 
     edge_map = _EDGE_MAP.get(rotation % 360, _EDGE_MAP[0])
-    gutter_side = "left" if page_no % 2 == 1 else "right"
+    gutter_side = ("right" if page_no % 2 == 1 else "left") if rtl \
+        else ("left" if page_no % 2 == 1 else "right")
     outside_side = "right" if gutter_side == "left" else "left"
     pt_per_mm = POINTS_PER_INCH / MM_PER_INCH / user_unit
 
@@ -756,6 +764,8 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
         "enabled": True,
         "status": status if state.elements or status != "ok" else "no_content",
         "trim_source": trim_source,
+        "rtl": rtl,
+        "reading_direction": "rtl" if rtl else "ltr",
         "gutter_side": gutter_side,
         "outside_side": outside_side,
         "rule_basis": rule_basis,
@@ -778,7 +788,7 @@ def analyze_page_geometry(page: Any, resources: Any, page_no: int, *,
     }
 
     issues: list = []
-    common = {"rule_basis": rule_basis,
+    common = {"rule_basis": rule_basis, "rtl": rtl,
               "source_url": detail["source_url"],
               "source_checked": detail["source_checked"],
               "gutter_side": gutter_side, "trim_source": trim_source}
