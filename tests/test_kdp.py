@@ -172,3 +172,22 @@ def test_cover_profile_rejects_out_of_range_before_processing(capsys):
     assert main(["check", "--profile", "kdp-cover", "--trim", "8.5x8.5",
                  "--page-count", "591", "not-needed.pdf"]) == 2
     assert "page_count must be" in capsys.readouterr().err
+
+
+def test_kdp_interior_paper_specific_minimum(tmp_path):
+    pdf = make_pdf(tmp_path / "color.pdf",
+                   pages=[{"width_in": 8.625, "height_in": 8.75}] * 24)
+    profile = load_profile("kdp-paperback")
+    profile.trim_width_in = profile.trim_height_in = 8.5
+    profile.paper = "standard-color"
+    assert "kdp_paperback_page_limit" in codes(check_pdf(pdf, profile))
+    profile.paper = "white"
+    assert "kdp_paperback_page_limit" not in codes(check_pdf(pdf, profile))
+
+
+def test_kdp_interior_unavailable_color_option(tmp_path):
+    pdf = make_pdf(tmp_path / "a4.pdf", pages=[{}] * 72)
+    profile = load_profile("kdp-paperback")
+    profile.trim_width_in, profile.trim_height_in = 8.27, 11.69
+    profile.paper = "standard-color"
+    assert "kdp_paperback_paper_unavailable" in codes(check_pdf(pdf, profile))

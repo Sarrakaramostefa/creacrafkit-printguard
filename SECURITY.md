@@ -35,3 +35,8 @@ as potentially dangerous and isolate processing from sensitive files:
 Note: parsing any complex file format carries residual risk. Keep pypdf
 up to date, and run PrintGuard in a sandbox/CI container for bulk checks of
 files from untrusted sources.
+
+
+Document-feature findings are advisory indicators, not a malware verdict.
+An incomplete scan is reported explicitly. Keep untrusted input processing
+isolated, and do not open or execute reported attachments/actions.

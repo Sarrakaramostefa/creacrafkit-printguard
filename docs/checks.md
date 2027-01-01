@@ -5,6 +5,25 @@ Severities: **error** (fails the check, exit 1), **warning** (fails only with
 
 ## Structure
 
+The bounded document-feature inventory inspects selected catalog, name-tree,
+form and page annotation dictionaries without executing actions, fetching links
+or extracting attachments. It is not an exhaustive malware scan or validator.
+
+| Additional code | Severity | Meaning |
+|---|---|---|
+| `pdf_javascript_present` | warning | JavaScript declaration detected |
+| `pdf_external_actions_present` | warning | External action declaration |
+| `pdf_hyperlinks_present` | info | URI link detected; never fetched |
+| `pdf_attachments_present` | warning | Embedded/attached file declaration |
+| `pdf_forms_present`, `pdf_xfa_present` | warning | Interactive form declarations |
+| `pdf_multimedia_present`, `pdf_portfolio_present` | warning | Interactive media/portfolio declaration |
+| `pdf_feature_scan_incomplete` | warning | Bounded feature inventory did not finish |
+| `pdfx_declaration_present` | info | Document-info PDF/X declaration only; not conformance |
+| `kdp_paperback_page_limit`, `kdp_paperback_paper_unavailable` | error | KDP paperback paper/trim count or availability |
+| `kdp_hardcover_trim_unavailable`, `kdp_hardcover_paper_unavailable` | error | KDP hardcover configuration unavailable |
+| `kdp_trim_limits_unverified` | info | Only global paper limits checked for unknown trim |
+
+
 | Code | Severity | Meaning |
 |---|---|---|
 | `not_a_pdf` | error | No `%PDF-` header found |

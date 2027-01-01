@@ -228,3 +228,17 @@ def test_custom_profile_provider_fields():
         profile_from_dict({"provider_max_pages": 0})
     with pytest.raises(ProfileError):
         profile_from_dict({"provider_max_pages": True})
+
+
+def test_hardcover_paper_and_trim_eligibility(tmp_path):
+    path = make_pdf(tmp_path / "hc.pdf", pages=[dict(ART)] * 76)
+    p = profile("kdp-hardcover", trim=(8.5, 8.5))
+    p.paper = "standard-color"
+    result = check_pdf(path, p)
+    assert "kdp_hardcover_trim_unavailable" in codes(result)
+    assert "kdp_hardcover_paper_unavailable" in codes(result)
+    p = profile("kdp-hardcover")
+    p.paper = "premium-color"
+    result = check_pdf(path, p)
+    assert "kdp_hardcover_trim_unavailable" not in codes(result)
+    assert "kdp_hardcover_paper_unavailable" not in codes(result)

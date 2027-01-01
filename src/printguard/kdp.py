@@ -82,9 +82,8 @@ Hardcover rules verified 2027-01-01:
   both; cover requirements/measurements differ from paperback;
   hardcover RTL publishing for Hebrew and Yiddish isn't currently
   available; hardcover isn't available for Amazon.co.jp or Expanded
-  Distribution. The exact list of the five trim sizes was not present
-  in the official page text retrieved that day, so PrintGuard does
-  not encode a trim list -- set --trim and confirm in KDP.
+  Distribution. The official trim table lists five sizes, encoded
+  as HARDCOVER_TRIMS. Set --trim and confirm the configuration in KDP.
 - Set Trim Size, Bleed, and Margins (GVBQ3CMEQW3W2VL6, above): bleed
   0.125 in on top/bottom/outside, page = trim + 0.125 in width and
   + 0.25 in height; outside margins 0.25 in without bleed / 0.375 in
@@ -142,7 +141,10 @@ MIN_PAGES = 24
 # Hardcover (verified 2027-01-01, see module docstring).
 HARDCOVER_MIN_PAGES = 75
 HARDCOVER_MAX_PAGES = 550
-HARDCOVER_TRIM_SIZE_COUNT = 5
+# Official KDP trim table (GVBQ3CMEQW3W2VL6), checked 2027-01-01.
+HARDCOVER_TRIMS = ((5.5, 8.5), (6.0, 9.0), (6.14, 9.21),
+                  (7.0, 10.0), (8.25, 11.0))
+HARDCOVER_TRIM_SIZE_COUNT = len(HARDCOVER_TRIMS)
 HARDCOVER_WRAP_IN = 0.51
 HARDCOVER_TEXT_FROM_EDGE_IN = 0.635
 HARDCOVER_HINGE_IN = 0.4

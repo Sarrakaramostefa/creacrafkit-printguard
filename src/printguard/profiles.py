@@ -293,9 +293,8 @@ BUILTIN_PROFILES: dict[str, Profile] = {
             "Amazon KDP case-laminate hardcover interior with bleed "
             "(0.125 in on top, bottom and outside edges), 75-550 "
             "pages, even page count, gutter by page count, "
-            "content-geometry check. Five trim sizes exist; the "
-            "exact list was not in the official page text retrieved "
-            "2027-01-01, so set trim with --trim and confirm in KDP. "
+            "content-geometry check. Five published trim sizes and "
+            "paper/ink eligibility checked when applicable; set --trim. "
             "Rules verified 2027-01-01 against KDP help; not a "
             "guarantee of acceptance."
         ),
