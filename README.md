@@ -84,9 +84,20 @@ Note: generic preflight only; this does not guarantee acceptance by any print pr
 | `interior-bw` | 6 × 9 in | 0 | 300 | Common B&W book interior |
 | `coloring-book` | 8.5 × 11 in | 0.125 in | 300 | Activity/coloring interior |
 | `cover` | set with `--trim` | 0.125 in (required) | 300 | Cover width depends on spine; no fixed trim |
+| `kdp-paperback` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP interior: min 24 pp, even count, gutter by page count |
+| `kdp-cover` | `--trim` + `--page-count` | 0.125 in | 300 | KDP wraparound cover + spine verification |
 
-These are generic presets using common sizes — not any provider's official
-specification. Use a custom JSON profile for your exact requirements
+Generic presets use common sizes. The `kdp-*` profiles encode Amazon
+KDP paperback rules verified 2027-01-01 against KDP's official help
+(source and date are reported in every KDP finding); KDP changes its
+specifications, so confirm in Print Previewer — no profile guarantees
+acceptance.
+
+```bash
+printguard check book.pdf --profile kdp-paperback --trim 8.5x11
+printguard check cover.pdf --profile kdp-cover --trim 8.5x11 --page-count 100 --paper white --spine-text
+printguard spine --pages 300 --paper cream --trim 6x9
+``` Use a custom JSON profile for your exact requirements
 (see [`examples/custom-profile.json`](examples/custom-profile.json) and
 [`docs/profiles.md`](docs/profiles.md)):
 

@@ -620,6 +620,36 @@ def check_pdf(path: Path, profile: Profile,
         )
         pages = pages[:profile.max_pages]
 
+    # Provider page-count rules (KDP interior: min 24, even count).
+    if profile.min_pages is not None and report.page_count < profile.min_pages:
+        report.add("too_few_pages", "error",
+                   f"PDF has {report.page_count} pages, below the "
+                   f"profile minimum of {profile.min_pages} pages.",
+                   details={"page_count": report.page_count,
+                            "min_pages": profile.min_pages,
+                            "source_url": profile.source_url,
+                            "source_checked": profile.source_checked})
+    if profile.require_even_pages and report.page_count % 2 == 1:
+        report.add("odd_page_count", "warning",
+                   f"PDF has an odd page count ({report.page_count}); "
+                   "KDP rounds the count up to an even number, adding a "
+                   "blank page at the end.",
+                   details={"page_count": report.page_count,
+                            "rounded_page_count": report.page_count + 1})
+    if profile.provider == "kdp-interior":
+        from .kdp import gutter_margin_in, outside_margin_in
+        gutter = gutter_margin_in(report.page_count)
+        if gutter is not None:
+            report.add("kdp_margins", "info",
+                       f"KDP minimum margins for {report.page_count} pages: "
+                       f"inside (gutter) {gutter:g} in, top/bottom/outside "
+                       f"{outside_margin_in(profile.bleed_in > 0):g} in. "
+                       "Content position is not measured by this check.",
+                       details={"gutter_margin_in": gutter,
+                                "outside_margin_in": outside_margin_in(profile.bleed_in > 0),
+                                "source_url": profile.source_url,
+                                "source_checked": profile.source_checked})
+
     tolerance_pt = profile.tolerance_in * POINTS_PER_INCH
     page_sizes: list[tuple[float, float]] = []
     fonts: dict[Any, dict[str, Any]] = {}
@@ -706,8 +736,22 @@ def check_pdf(path: Path, profile: Profile,
         if profile.trim_width_in is not None and profile.trim_height_in is not None:
             target_w = profile.trim_width_in * POINTS_PER_INCH
             target_h = profile.trim_height_in * POINTS_PER_INCH
-            if (abs(eff_w - target_w) > tolerance_pt
-                    or abs(eff_h - target_h) > tolerance_pt):
+            bleed_page = False
+            if profile.provider == "kdp-interior" and profile.bleed_in > 0:
+                from .kdp import interior_page_size_in
+                bw, bh = interior_page_size_in(profile.trim_width_in,
+                                               profile.trim_height_in, True)
+                bleed_page = (abs(eff_w - bw * 72) <= tolerance_pt
+                              and abs(eff_h - bh * 72) <= tolerance_pt)
+                if bleed_page and size_source != "trim_box":
+                    report.pages[-1]["inferred_trim_in"] = {
+                        "width_in": profile.trim_width_in,
+                        "height_in": profile.trim_height_in,
+                        "basis": "page size minus KDP interior bleed "
+                                 "(0.125 in width, 0.25 in height)"}
+            if (not bleed_page
+                    and (abs(eff_w - target_w) > tolerance_pt
+                         or abs(eff_h - target_h) > tolerance_pt)):
                 report.add(
                     "trim_size_mismatch", "error",
                     f"Page size {eff_w / 72:.3f} x {eff_h / 72:.3f} in does "
@@ -752,7 +796,14 @@ def check_pdf(path: Path, profile: Profile,
                             - reference[3]) * user_unit,
                 }
                 required_pt = profile.bleed_in * POINTS_PER_INCH
-                short = {side: _round(v / 72, 4) for side, v in margins_pt.items()
+                required_sides = dict(margins_pt)
+                if profile.provider == "kdp-interior":
+                    # Interior bleed is on top/bottom/outside only; the
+                    # gutter edge (left on odd pages, right on even,
+                    # left-to-right books) needs no bleed.
+                    inside = "left" if page_no % 2 == 1 else "right"
+                    required_sides.pop(inside, None)
+                short = {side: _round(v / 72, 4) for side, v in required_sides.items()
                          if v < required_pt - tolerance_pt}
                 if short:
                     severity = "error" if profile.require_bleed_box else "warning"
@@ -861,5 +912,40 @@ def check_pdf(path: Path, profile: Profile,
                     "effective DPI could not be computed.",
                     page=image["page"],
                 )
+
+    if profile.provider == "kdp-cover":
+        from .kdp import SPINE_TEXT_MIN_PAGES, full_cover_size_in
+        if profile.trim_width_in is None or profile.page_count is None:
+            report.add("kdp_cover_inputs_missing", "warning",
+                       "KDP cover size cannot be verified without trim "
+                       "size and interior page count "
+                       "(--trim, --page-count, --paper).")
+        else:
+            expected = full_cover_size_in(profile.trim_width_in,
+                                          profile.trim_height_in,
+                                          profile.page_count, profile.paper)
+            report.add("kdp_cover_expected", "info",
+                       f"Expected KDP cover: {expected['cover_width_in']:g} x "
+                       f"{expected['cover_height_in']:g} in "
+                       f"(spine {expected['spine_width_in']:g} in, "
+                       f"{profile.page_count} pages, {profile.paper} paper).",
+                       details=expected)
+            if page_sizes:
+                w_in, h_in = page_sizes[0][0] / 72, page_sizes[0][1] / 72
+                if (abs(w_in - expected["cover_width_in"]) * 72 > tolerance_pt
+                        or abs(h_in - expected["cover_height_in"]) * 72 > tolerance_pt):
+                    report.add("kdp_cover_size_mismatch", "error",
+                               f"Cover page is {w_in:.3f} x {h_in:.3f} in, "
+                               f"expected {expected['cover_width_in']:g} x "
+                               f"{expected['cover_height_in']:g} in for "
+                               f"{profile.page_count} pages on "
+                               f"{profile.paper} paper.",
+                               page=1, details=expected)
+            if profile.spine_text and profile.page_count < SPINE_TEXT_MIN_PAGES:
+                report.add("kdp_spine_text_not_allowed", "error",
+                           f"Spine text requires at least "
+                           f"{SPINE_TEXT_MIN_PAGES} pages; this book has "
+                           f"{profile.page_count}.",
+                           details=expected)
 
     return report

@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+### Added
+- KDP paperback profile (`kdp-paperback`): interior bleed on three edges
+  (top/bottom/outside, 0.125 in), minimum 24 pages, even page count
+  warning, gutter margin by page count (0.375-0.875 in) reported with
+  source URL and check date (2027-01-01, KDP help
+  GVBQ3CMEQW3W2VL6). Rules are documented, not a guarantee of acceptance.
+- Trim inference: a bleed-inclusive interior page (e.g. 8.625 x 11.25 in)
+  is recognised as trim 8.5 x 11 in and reported as `inferred_trim_in`.
+- Spine calculator: `printguard spine --pages N --paper white|cream|
+  groundwood|standard-color|premium-color --trim WxH` (text/JSON),
+  with KDP paper factors, full wraparound cover size, gutter margin,
+  and spine-text eligibility (>= 79 pages, 0.0625 in clearance).
+- KDP cover profile (`kdp-cover`) with `--page-count`, `--paper` and
+  `--spine-text`: verifies exact full cover size and spine-text rule.
+
 ### Security
 - Raised the pypdf dependency floor: `pypdf>=7.4.2` on Python 3.10+ and
   `pypdf>=6.21.4` on Python 3.9 (pypdf 7.x dropped 3.9). Older pypdf

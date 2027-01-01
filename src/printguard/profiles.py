@@ -39,6 +39,16 @@ class Profile:
     allow_mixed_page_sizes: bool = False
     max_file_size_mb: float = 200.0
     max_pages: int = 2000
+    # Provider rules (v0.2.0): None, "kdp-interior" or "kdp-cover".
+    provider: Optional[str] = None
+    source_url: Optional[str] = None
+    source_checked: Optional[str] = None
+    min_pages: Optional[int] = None
+    require_even_pages: bool = False
+    # Cover checks: interior page count, paper, spine text intent.
+    page_count: Optional[int] = None
+    paper: str = "white"
+    spine_text: bool = False
 
     def validate(self) -> "Profile":
         if (self.trim_width_in is None) != (self.trim_height_in is None):
@@ -76,6 +86,17 @@ class Profile:
                 or isinstance(self.max_pages, bool)
                 or self.max_pages <= 0):
             raise ProfileError("max_pages must be a positive integer")
+        if self.provider not in (None, "kdp-interior", "kdp-cover"):
+            raise ProfileError("provider must be null, 'kdp-interior' or 'kdp-cover'")
+        for label, value in (("min_pages", self.min_pages),
+                             ("page_count", self.page_count)):
+            if value is not None and (not isinstance(value, int)
+                                      or isinstance(value, bool) or value <= 0):
+                raise ProfileError(f"{label} must be a positive integer or null")
+        from .kdp import PAPER_FACTORS
+        if self.paper not in PAPER_FACTORS:
+            raise ProfileError(
+                f"paper must be one of: {', '.join(sorted(PAPER_FACTORS))}")
         return self
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,6 +129,38 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         require_bleed_box=False,
         min_image_dpi=300.0,
     ),
+    "kdp-paperback": Profile(
+        name="kdp-paperback",
+        description=(
+            "Amazon KDP paperback interior with bleed (0.125 in on top, "
+            "bottom and outside edges), minimum 24 pages, even page "
+            "count, gutter by page count. Rules verified 2027-01-01 "
+            "against KDP help; not a guarantee of acceptance. Set trim "
+            "with --trim."
+        ),
+        bleed_in=0.125,
+        min_image_dpi=300.0,
+        provider="kdp-interior",
+        source_url="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6",
+        source_checked="2027-01-01",
+        min_pages=24,
+        require_even_pages=True,
+    ),
+    "kdp-cover": Profile(
+        name="kdp-cover",
+        description=(
+            "Amazon KDP paperback full wraparound cover with 0.125 in "
+            "bleed. Pass --trim, --page-count and --paper to verify the "
+            "exact cover size and spine. Rules verified 2027-01-01; "
+            "not a guarantee of acceptance."
+        ),
+        bleed_in=0.125,
+        require_bleed_box=False,
+        min_image_dpi=300.0,
+        provider="kdp-cover",
+        source_url="https://kdp.amazon.com/cover-calculator/",
+        source_checked="2027-01-01",
+    ),
     "cover": Profile(
         name="cover",
         description=(
@@ -134,6 +187,8 @@ _NUMERIC_FIELDS = {
     "max_file_size_mb",
 }
 _BOOL_FIELDS = {
+    "require_even_pages",
+    "spine_text",
     "require_bleed_box",
     "require_embedded_fonts",
     "allow_mixed_page_sizes",
@@ -160,9 +215,9 @@ def profile_from_dict(data: Any, source: str = "profile") -> Profile:
             if not isinstance(value, bool):
                 raise ProfileError(f"{source}: {key} must be true or false")
             cleaned[key] = value
-        elif key == "max_pages":
-            if not isinstance(value, int) or isinstance(value, bool):
-                raise ProfileError(f"{source}: max_pages must be an integer")
+        elif key in ("max_pages", "min_pages", "page_count"):
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+                raise ProfileError(f"{source}: {key} must be an integer or null")
             cleaned[key] = value
         else:  # name, description
             if not isinstance(value, str):

@@ -6,7 +6,7 @@ PrintGuard is an early MVP. Direction, in rough priority order:
 - Color-space checks (RGB vs CMYK) for images and vector content.
 - Transparency / overprint warnings.
 - PDF/X and PDF/A identification (reporting only, no conversion).
-- Spine-width helper for cover profiles (page count + paper type inputs).
+- ~~Spine-width helper~~ shipped in v0.2.0 with KDP profiles.
 
 ## Medium term
 - Optional `--fix` for safe, lossless metadata/box fixes (never rewriting

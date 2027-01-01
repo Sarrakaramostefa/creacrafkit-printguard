@@ -87,6 +87,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Environment variable holding a PDF password, if needed. "
              "Passwords are never accepted as plain CLI arguments.")
 
+    check.add_argument("--page-count", type=int, default=None,
+                       help="Interior page count (KDP cover checks).")
+    check.add_argument("--paper", default=None,
+                       help="Interior paper: white, cream, groundwood, "
+                            "standard-color, premium-color.")
+    check.add_argument("--spine-text", action="store_true",
+                       help="Cover has spine text (KDP requires >= 79 pages).")
+    spine = sub.add_parser("spine", help="KDP spine/cover size calculator.")
+    spine.add_argument("--pages", type=int, required=True)
+    spine.add_argument("--paper", default="white")
+    spine.add_argument("--trim", type=parse_trim, default=(6.0, 9.0),
+                       metavar="WxH", help="Trim size, default 6x9.")
+    spine.add_argument("--format", choices=("text", "json"), default="text")
     profiles = sub.add_parser("profiles", help="List built-in profiles.")
     profiles.add_argument("--format", choices=("text", "json"), default="text")
     return parser
@@ -143,6 +156,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print(f"{name}: {profile.description}")
         return EXIT_OK
 
+    if args.command == "spine":
+        from .kdp import full_cover_size_in, gutter_margin_in
+        try:
+            result = full_cover_size_in(args.trim[0], args.trim[1],
+                                        args.pages, args.paper)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        result["gutter_margin_in"] = gutter_margin_in(args.pages)
+        if args.format == "json":
+            import json
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Spine: {result['spine_width_in']:g} in "
+                  f"({result['spine_width_mm']:g} mm) for {args.pages} pages "
+                  f"on {args.paper} paper")
+            print(f"Full cover: {result['cover_width_in']:g} x "
+                  f"{result['cover_height_in']:g} in "
+                  f"({result['cover_width_mm']:g} x {result['cover_height_mm']:g} mm)")
+            print(f"Spine text allowed: {result['spine_text_allowed']} "
+                  f"(needs >= 79 pages, 0.0625 in clearance each side)")
+            print(f"Gutter margin: {result['gutter_margin_in']} in")
+            print(f"Source: {result['source_url']} "
+                  f"(checked {result['source_checked']})")
+        return EXIT_OK
+
     # --- check -------------------------------------------------------------
     try:
         profile = load_profile(args.profile)
@@ -166,6 +205,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         profile.max_file_size_mb = args.max_file_size_mb
     if args.max_pages is not None:
         profile.max_pages = args.max_pages
+    if args.page_count is not None:
+        profile.page_count = args.page_count
+    if args.paper is not None:
+        profile.paper = args.paper
+    if args.spine_text:
+        profile.spine_text = True
     try:
         profile.validate()
     except ProfileError as exc:

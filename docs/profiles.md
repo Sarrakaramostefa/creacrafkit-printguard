@@ -7,6 +7,8 @@ A profile is a set of generic print expectations. Built-ins:
 | `generic` | — | 0 | — | 150 | required |
 | `interior-bw` | 6 × 9 | 0 | — | 300 | required |
 | `coloring-book` | 8.5 × 11 | 0.125 | warning if missing | 300 | required |
+| `kdp-paperback` | `--trim` | 0.125 (3 edges) | warning if missing | 300 | required |
+| `kdp-cover` | `--trim` + `--page-count` | 0.125 | warning if missing | 300 | required |
 | `cover` | — (use `--trim`) | 0.125 | error if missing | 300 | required |
 
 These presets use common sizes for convenience. They are **not** Amazon KDP's
@@ -36,3 +38,26 @@ is why `cover` enforces no fixed trim.
 Rules: unknown keys are rejected; `trim_width_in`/`trim_height_in` must be
 set together or both `null`; numbers must be positive where applicable.
 CLI flags (`--trim`, `--bleed-in`, …) override profile values for one run.
+
+## KDP profiles (v0.2.0)
+
+Rules verified 2027-01-01 against KDP's official help
+(<https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6> and the cover
+calculator). KDP changes specifications; confirm in Print Previewer.
+
+- Interior bleed: 0.125 in on top, bottom and outside edges only; page
+  size = trim + 0.125 in width, + 0.25 in height (8.5x11 trim ->
+  8.625x11.25 page). Trim is inferred from such pages.
+- Minimum 24 pages; odd counts warn (KDP rounds up to even).
+- Gutter: 0.375 in (24-150 pp), 0.5 (151-300), 0.625 (301-500),
+  0.75 (501-700), 0.875 (701-828). Outside margins: 0.375 in with bleed.
+- Spine: pages x paper factor (white 0.002252, cream 0.0025,
+  groundwood 0.00235, standard-color 0.002252, premium-color 0.002347).
+  Full cover = 0.25 + 2x trim width + spine, height = trim + 0.25.
+- Spine text needs >= 79 pages and 0.0625 in clearance each side.
+
+```bash
+printguard check book.pdf --profile kdp-paperback --trim 8.5x11
+printguard check cover.pdf --profile kdp-cover --trim 8.5x11 --page-count 100 --paper white --spine-text
+printguard spine --pages 300 --paper cream --trim 6x9
+```

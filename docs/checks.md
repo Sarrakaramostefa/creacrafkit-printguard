@@ -59,3 +59,15 @@ Each font entry carries `embedded` (`true`/`false`/`null`) and
 Effective DPI = pixel dimension ÷ displayed size in inches, where displayed
 size comes from the transformation matrix at the image's `Do` operator
 (including nested Form XObjects). See [limitations.md](limitations.md).
+
+## KDP (v0.2.0)
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `too_few_pages` | error | Below profile minimum (KDP interior: 24) |
+| `odd_page_count` | warning | KDP rounds up to an even count |
+| `kdp_margins` | info | Required gutter/outside margins for the page count |
+| `kdp_cover_expected` | info | Expected full cover size and spine width |
+| `kdp_cover_size_mismatch` | error | Cover page size != expected wraparound size |
+| `kdp_spine_text_not_allowed` | error | Spine text with fewer than 79 pages |
+| `kdp_cover_inputs_missing` | warning | Trim/page-count not supplied for cover check |

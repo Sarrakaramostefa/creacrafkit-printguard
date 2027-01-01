@@ -1,0 +1,117 @@
+"""Amazon KDP paperback rules, documented with source and check date.
+
+Rules encoded here were verified against KDP's official help pages on
+2027-01-01. KDP changes its specifications from time to time; this module
+reports what the rules said on the check date and never guarantees
+acceptance. Always confirm with KDP's own cover calculator / Print
+Previewer before publishing.
+
+Sources (official KDP help):
+- Set Trim Size, Bleed, and Margins:
+  https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6
+- Save Your Manuscript File (page count rounding, spine text >= 79 pages,
+  0.0625 in spine-text clearance, 300 DPI):
+  https://kdp.amazon.com/en_US/help/topic/G202145060
+- Cover Calculator:
+  https://kdp.amazon.com/cover-calculator/
+Paper thickness factors (inches per page) are the values KDP publishes in
+its paperback cover / submission guidance, cross-checked 2027-01-01.
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+KDP_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6"
+KDP_SOURCE_CHECKED = "2027-01-01"
+
+BLEED_IN = 0.125
+MIN_PAGES = 24
+SPINE_TEXT_MIN_PAGES = 79
+SPINE_TEXT_CLEARANCE_IN = 0.0625
+
+# (max_pages_in_band, inside/gutter margin in inches)
+GUTTER_TABLE = (
+    (150, 0.375),
+    (300, 0.5),
+    (500, 0.625),
+    (700, 0.75),
+    (828, 0.875),
+)
+
+# Inches of spine thickness per page, by interior paper/ink.
+PAPER_FACTORS = {
+    "white": 0.002252,            # black ink, white paper
+    "cream": 0.0025,              # black ink, cream paper
+    "groundwood": 0.00235,        # black ink, groundwood paper
+    "standard-color": 0.002252,   # standard color, white paper
+    "premium-color": 0.002347,    # premium color, white paper
+}
+
+
+def gutter_margin_in(page_count: int) -> Optional[float]:
+    """Minimum inside (gutter) margin for a KDP paperback page count."""
+    if page_count < MIN_PAGES:
+        return None
+    for max_pages, margin in GUTTER_TABLE:
+        if page_count <= max_pages:
+            return margin
+    return None  # above KDP's published table (828 pages)
+
+
+def outside_margin_in(with_bleed: bool) -> float:
+    """Minimum top/bottom/outside margin."""
+    return 0.375 if with_bleed else 0.25
+
+
+def interior_page_size_in(trim_width_in: float, trim_height_in: float,
+                          with_bleed: bool) -> tuple[float, float]:
+    """Manuscript page size: bleed adds 0.125 in width, 0.25 in height.
+
+    Interior bleed is on three edges only (top, bottom, outside); the
+    inside/gutter edge has no bleed.
+    """
+    if not with_bleed:
+        return trim_width_in, trim_height_in
+    return trim_width_in + BLEED_IN, trim_height_in + 2 * BLEED_IN
+
+
+def infer_trim_in(page_width_in: float, page_height_in: float,
+                  with_bleed: bool = True) -> tuple[float, float]:
+    """Infer trim size from a bleed-inclusive interior page size."""
+    if not with_bleed:
+        return page_width_in, page_height_in
+    return page_width_in - BLEED_IN, page_height_in - 2 * BLEED_IN
+
+
+def spine_width_in(page_count: int, paper: str = "white") -> float:
+    """Spine width = page count x paper factor (KDP rounds pages up to
+    an even number; callers should pass the final even count)."""
+    if paper not in PAPER_FACTORS:
+        raise ValueError(
+            f"unknown paper '{paper}' (known: {', '.join(sorted(PAPER_FACTORS))})")
+    if page_count <= 0:
+        raise ValueError("page_count must be positive")
+    return page_count * PAPER_FACTORS[paper]
+
+
+def full_cover_size_in(trim_width_in: float, trim_height_in: float,
+                       page_count: int, paper: str = "white") -> dict:
+    """Full wraparound cover size including bleed on all outer edges."""
+    spine = spine_width_in(page_count, paper)
+    width = 2 * BLEED_IN + 2 * trim_width_in + spine
+    height = trim_height_in + 2 * BLEED_IN
+    return {
+        "spine_width_in": round(spine, 4),
+        "spine_width_mm": round(spine * 25.4, 2),
+        "cover_width_in": round(width, 4),
+        "cover_height_in": round(height, 4),
+        "cover_width_mm": round(width * 25.4, 2),
+        "cover_height_mm": round(height * 25.4, 2),
+        "spine_text_allowed": page_count >= SPINE_TEXT_MIN_PAGES,
+        "spine_text_clearance_in": SPINE_TEXT_CLEARANCE_IN,
+        "paper": paper,
+        "page_count": page_count,
+        "source_url": KDP_SOURCE_URL,
+        "source_checked": KDP_SOURCE_CHECKED,
+    }
