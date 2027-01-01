@@ -3,6 +3,9 @@
 PrintGuard is an early MVP. Direction, in rough priority order:
 
 ## Near term
+- ~~Content-geometry check (content vs trim/safe/gutter)~~ shipped in
+  v0.4.0. Follow-ups: clipping-path and inline-image modelling, cover
+  safe-area geometry for `kdp-cover`, right-to-left pagination option.
 - Color-space checks (RGB vs CMYK) for images and vector content.
 - Transparency / overprint warnings.
 - PDF/X and PDF/A identification (reporting only, no conversion).

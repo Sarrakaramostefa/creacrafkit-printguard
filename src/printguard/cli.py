@@ -94,6 +94,15 @@ def build_parser() -> argparse.ArgumentParser:
                             "standard-color, premium-color.")
     check.add_argument("--spine-text", action="store_true",
                        help="Cover has spine text (KDP requires >= 79 pages).")
+    check.add_argument("--content-geometry", dest="content_geometry",
+                       action="store_true", default=None,
+                       help="Measure text/image/path positions against "
+                            "trim, safe margin and gutter (default on "
+                            "for kdp-paperback; heuristic margins for "
+                            "other profiles).")
+    check.add_argument("--no-content-geometry", dest="content_geometry",
+                       action="store_false", default=None,
+                       help="Disable the content-geometry check.")
     spine = sub.add_parser("spine", help="KDP spine/cover size calculator.")
     spine.add_argument("--pages", type=int, required=True)
     spine.add_argument("--paper", default="white")
@@ -386,6 +395,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         profile.paper = args.paper
     if args.spine_text:
         profile.spine_text = True
+    if args.content_geometry is not None:
+        profile.content_geometry = args.content_geometry
     try:
         profile.validate()
     except ProfileError as exc:

@@ -11,8 +11,10 @@ from typing import Optional
 
 from pypdf import PdfWriter
 from pypdf.generic import (
+    ArrayObject,
     DecodedStreamObject,
     DictionaryObject,
+    FloatObject,
     NameObject,
     NumberObject,
 )
@@ -51,6 +53,24 @@ def _font_dict(writer: PdfWriter, kind: str) -> DictionaryObject:
             NameObject("/Flags"): NumberObject(4),
         })
         font[NameObject("/FontDescriptor")] = writer._add_object(descriptor)
+    elif kind == "widths":
+        # Helvetica with declared widths (500/1000 em for every glyph)
+        # and ascent/descent, for exact text-geometry assertions.
+        font[NameObject("/BaseFont")] = NameObject("/Helvetica")
+        font[NameObject("/FirstChar")] = NumberObject(32)
+        font[NameObject("/LastChar")] = NumberObject(126)
+        font[NameObject("/Widths")] = ArrayObject(
+            [NumberObject(500)] * 95)
+        descriptor = DictionaryObject()
+        descriptor.update({
+            NameObject("/Type"): NameObject("/FontDescriptor"),
+            NameObject("/FontName"): NameObject("/Helvetica"),
+            NameObject("/Flags"): NumberObject(4),
+            NameObject("/Ascent"): NumberObject(800),
+            NameObject("/Descent"): NumberObject(-200),
+            NameObject("/MissingWidth"): NumberObject(500),
+        })
+        font[NameObject("/FontDescriptor")] = writer._add_object(descriptor)
     elif kind == "unknown":
         # No FontDescriptor at all: embedding cannot be confirmed.
         font[NameObject("/BaseFont")] = NameObject("/MysteryFont")
@@ -74,6 +94,17 @@ def make_pdf(
     image_px              (width_px, height_px) synthetic RGB image
     image_display_in      (width_in, height_in) placement size
     place_image           False to include the image without placing it
+    image_at_in           (x, y) placement origin in inches (default 1, 1)
+    text_at_in            (x, y) baseline origin for the font text sample
+    text                  sample text (default "PrintGuard")
+    font_size             sample text size in points (default 24)
+    rect_in               (x, y, w, h) painted rectangle in inches
+    rect_paint            "f" (default) or "S" for the rectangle
+    raw_content           extra content-stream bytes/str appended as-is
+    rotation              /Rotate value in degrees
+    user_unit             /UserUnit value
+    form_content          bytes/str painted via a Form XObject
+    form_matrix           6-tuple Form XObject /Matrix
     """
     writer = PdfWriter()
     for spec in pages or [{}]:
@@ -90,6 +121,10 @@ def make_pdf(
             page.bleedbox.lower_left = (0, 0)
             page.bleedbox.upper_right = (width, height)
 
+        if spec.get("rotation"):
+            page[NameObject("/Rotate")] = NumberObject(spec["rotation"])
+        if spec.get("user_unit"):
+            page[NameObject("/UserUnit")] = FloatObject(spec["user_unit"])
         resources = DictionaryObject()
         content = b""
         if spec.get("font"):
@@ -97,7 +132,13 @@ def make_pdf(
             fonts[NameObject("/F1")] = writer._add_object(
                 _font_dict(writer, spec["font"]))
             resources[NameObject("/Font")] = fonts
-            content += b"BT /F1 24 Tf 72 720 Td (PrintGuard) Tj ET\n"
+            tx, ty = spec.get("text_at_in", (1.0, 10.0))
+            size = spec.get("font_size", 24)
+            text = spec.get("text", "PrintGuard")
+            content += (
+                f"BT /F1 {size:g} Tf {tx * INCH:g} {ty * INCH:g} Td "
+                f"({text}) Tj ET\n"
+            ).encode("ascii")
         if spec.get("image_px"):
             px_w, px_h = spec["image_px"]
             image = DecodedStreamObject()
@@ -115,10 +156,40 @@ def make_pdf(
             resources[NameObject("/XObject")] = xobjects
             if spec.get("place_image", True):
                 disp_w, disp_h = spec.get("image_display_in", (1.0, 1.0))
+                ix, iy = spec.get("image_at_in", (1.0, 1.0))
                 content += (
-                    f"q {disp_w * INCH:g} 0 0 {disp_h * INCH:g} 72 72 cm "
-                    "/Im1 Do Q\n"
+                    f"q {disp_w * INCH:g} 0 0 {disp_h * INCH:g} "
+                    f"{ix * INCH:g} {iy * INCH:g} cm /Im1 Do Q\n"
                 ).encode("ascii")
+        if spec.get("rect_in"):
+            rx, ry, rw, rh = spec["rect_in"]
+            paint = spec.get("rect_paint", "f")
+            content += (
+                f"{rx * INCH:g} {ry * INCH:g} {rw * INCH:g} "
+                f"{rh * INCH:g} re {paint}\n"
+            ).encode("ascii")
+        if spec.get("form_content") is not None:
+            form = DecodedStreamObject()
+            form_data = spec["form_content"]
+            form.set_data(form_data.encode("ascii")
+                          if isinstance(form_data, str) else form_data)
+            form.update({
+                NameObject("/Type"): NameObject("/XObject"),
+                NameObject("/Subtype"): NameObject("/Form"),
+                NameObject("/BBox"): ArrayObject(
+                    [NumberObject(0), NumberObject(0),
+                     NumberObject(int(width)), NumberObject(int(height))]),
+            })
+            if spec.get("form_matrix"):
+                form[NameObject("/Matrix")] = ArrayObject(
+                    [FloatObject(v) for v in spec["form_matrix"]])
+            xobjects = resources.get("/XObject") or DictionaryObject()
+            xobjects[NameObject("/Fm1")] = writer._add_object(form)
+            resources[NameObject("/XObject")] = xobjects
+            content += b"/Fm1 Do\n"
+        if spec.get("raw_content"):
+            raw = spec["raw_content"]
+            content += raw.encode("ascii") if isinstance(raw, str) else raw
         if resources:
             page[NameObject("/Resources")] = resources
         if content:

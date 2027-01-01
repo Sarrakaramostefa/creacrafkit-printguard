@@ -61,6 +61,9 @@ def build_payload(reports: list[FileReport], profile: Profile) -> dict[str, Any]
             "by Amazon KDP or any other print provider.",
             "Font embedding and image DPI carry certainty fields; values "
             "that cannot be determined honestly are reported as null.",
+            "Content geometry (when enabled) is in pages[]."
+            "content_geometry with distances to trim in mm; text width "
+            "may be approximate and clipping paths are not modelled.",
         ],
     })
 

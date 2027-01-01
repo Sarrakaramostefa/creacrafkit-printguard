@@ -6,6 +6,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+### Added
+- Content-geometry check: painted content (text, placed images, filled/
+  stroked paths, including nested Form XObjects) is measured against the
+  trim box, the safe (top/bottom/outside) margin and the gutter margin,
+  with per-page distances in mm in the JSON report
+  (`pages[].content_geometry`). Findings: `content_crosses_trim`
+  (error when text crosses trim, warning for partial bleed crossings),
+  `content_too_close_to_trim`, `content_in_gutter_margin`,
+  `content_full_bleed_background` (info; backgrounds reaching the bleed
+  edge are exempt), `content_geometry_unreadable` and
+  `content_geometry_resource_limit` (warnings, never crashes).
+  - On by default for `kdp-paperback` using KDP rules verified
+    2027-01-01 against KDP help (bleed 0.125 in on top/bottom/outside;
+    outside margins 0.25 in without bleed, 0.375 in with bleed; gutter
+    0.375-0.875 in by page count; text must stay within the margins and
+    may not bleed, including invisible characters/spaces; odd pages are
+    right-hand in left-to-right books). Source URL and check date are
+    reported with every KDP geometry finding.
+  - Opt-in for other profiles via `--content-geometry`
+    (`--no-content-geometry` disables), profile keys
+    `content_geometry` / `safe_margin_in` / `gutter_margin_in`. Non-KDP
+    defaults are labelled heuristic, not provider rules. `kdp-cover`
+    and `coloring-book` stay off by default (cover geometry differs;
+    coloring art often bleeds intentionally) — enable explicitly.
+  - Text width uses declared font widths when available, else a
+    conservative estimate labelled approximate; clipping paths,
+    transparency, patterns, shading and inline images are not modelled
+    (see docs/limitations.md). Margin findings are therefore warnings;
+    only text crossing the trim edge is an error.
+  - Trim is taken from the TrimBox, else inferred for bleed-inclusive
+    KDP interior pages (gutter edge flush) or generic bleed pages;
+    rotation and `/UserUnit` are honoured.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

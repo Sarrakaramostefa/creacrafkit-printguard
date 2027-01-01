@@ -30,6 +30,7 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--format text\|json\|html` | Report format (default `text`) |
 | `--output FILE` / `-o` | Write report to a file instead of stdout |
 | `--strict-warnings` | Exit `1` on warnings, not only errors |
+| `--content-geometry` / `--no-content-geometry` | Measure content vs trim/safe/gutter (default on for `kdp-paperback`) |
 | `--password-env VAR` | Env var holding a PDF password (default `PRINTGUARD_PDF_PASSWORD`) |
 
 ## Exit codes
@@ -56,5 +57,7 @@ produced and the exit code is `2`.
 
 `--format json` emits a versioned document (`schema_version: 1`) with the
 profile used, per-file status, pages, fonts, images, and issues
-(`code`, `severity`, `message`, `page`, `details`). Issue codes are stable
+(`code`, `severity`, `message`, `page`, `details`). When content
+geometry is enabled, each page also carries `content_geometry` with
+bounding boxes and distances to trim in mm. Issue codes are stable
 API; see [checks.md](checks.md).

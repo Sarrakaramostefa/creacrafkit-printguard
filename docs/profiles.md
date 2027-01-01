@@ -61,3 +61,17 @@ printguard check book.pdf --profile kdp-paperback --trim 8.5x11
 printguard check cover.pdf --profile kdp-cover --trim 8.5x11 --page-count 100 --paper white --spine-text
 printguard spine --pages 300 --paper cream --trim 6x9
 ```
+
+## Content geometry (v0.4.0)
+
+`content_geometry` (bool), `safe_margin_in` and `gutter_margin_in`
+(numbers or `null`) are profile keys; `--content-geometry` /
+`--no-content-geometry` override per run. Default on only for
+`kdp-paperback`, where margins follow the verified KDP rules above.
+`kdp-cover` stays off (wraparound/spine geometry is not interior
+geometry) and `coloring-book` stays off (art often bleeds
+intentionally); enable explicitly when wanted. For non-KDP profiles,
+unset margins default to heuristics (safe 0.375 in with bleed /
+0.25 in without, gutter 0.375 in) and are labelled as such in reports;
+setting both margins labels them `custom`. See
+[checks.md](checks.md#content-geometry-v040).

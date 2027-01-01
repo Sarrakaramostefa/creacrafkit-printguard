@@ -16,8 +16,30 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
 - **Color** is reported per image (`color_space`) but not yet judged:
   PrintGuard does not currently fail RGB content for print, check ICC
   profiles, total ink coverage, or overprint/transparency flattening.
-- **Content quality** (text near trim edge / safe margins, barcode area,
-  spine text rules, image sharpness beyond DPI) is not checked in this MVP.
+- **Content geometry** (v0.4.0) measures text/image/path bounding boxes
+  against trim, safe margin and gutter, but it is not a renderer:
+  - Text width uses declared glyph widths (`/Widths`, CID `/W` + `/DW`)
+    when available; otherwise a conservative 0.6 em/character estimate
+    is used and `text_width_approximate` is set. Ascent/descent come
+    from the FontDescriptor or default to 0.8/-0.2 em. Kerning,
+    ligatures, `/Differences` encodings, italic overhang, and
+    right-to-left text layout are not modelled, so a text box can
+    differ from the rendered ink. Invisible text (rendering mode 3) and
+    whitespace-only text are measured, as KDP flags them too.
+  - Path boxes use construction points including Bezier control points
+    (can overestimate curves); stroked paths expand by half the line
+    width, miter joins ignored.
+  - Clipping paths, transparency/alpha, patterns, shading (`sh`),
+    inline images (`BI`..`EI`), Type3 glyphs, annotations/AcroForm
+    appearances, and optional-content visibility are not modelled:
+    content hidden only by a clip or transparency is still measured,
+    and content painted only through those constructs is missed.
+  - Content coordinates are assumed to share the page boxes' coordinate
+    system (true for the usual zero-origin MediaBox). Left-to-right
+    pagination is assumed for the gutter side.
+  - Because of this, margin findings are warnings; only text crossing
+    the trim edge is an error. Barcode area and image sharpness beyond
+    DPI are still not checked.
 - **Provider acceptance** is never guaranteed. Providers change specs and
   run their own validators; treat PrintGuard as an early-warning tool.
 - **Parsing** relies on pypdf with `strict=False`; a file pypdf can open may
@@ -38,8 +60,10 @@ PrintGuard prefers an explicit "unknown" over a confident guess.
   with TrimBox/BleedBox. A provider-style file whose page size already
   includes bleed (e.g. an 8.625 x 11.25 in page for an 8.5 x 11 in trim)
   but which carries no TrimBox/BleedBox will be reported as a trim-size
-  mismatch plus missing BleedBox; PrintGuard does not infer trim from
-  page size. Minimum page counts, gutter/safe margins, blank-page and
-  single-sided patterns, and spine width are not checked in this MVP.
+  mismatch plus missing BleedBox. (Since v0.2.0/v0.4.0 the KDP profile
+  infers trim from bleed-inclusive interior pages for size and
+  content-geometry checks, and gutter/safe margins are measured when
+  content geometry is enabled.) Blank-page and single-sided patterns
+  are not checked.
 - **Directory scans** do not follow symlinked subdirectories, and the
   same file passed twice is checked once.

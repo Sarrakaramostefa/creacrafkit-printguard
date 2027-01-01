@@ -71,3 +71,46 @@ size comes from the transformation matrix at the image's `Do` operator
 | `kdp_cover_size_mismatch` | error | Cover page size != expected wraparound size |
 | `kdp_spine_text_not_allowed` | error | Spine text with fewer than 79 pages |
 | `kdp_cover_inputs_missing` | warning | Trim/page-count not supplied for cover check |
+
+## Content geometry (v0.4.0)
+
+Painted content (text, placed images, filled/stroked paths, nested Form
+XObjects) is measured against the trim box. Per-page detail, including
+content bounding boxes and distances to each trim edge in mm, is in the
+JSON report under `pages[].content_geometry`. On by default for
+`kdp-paperback`; opt in elsewhere with `--content-geometry`
+(`--no-content-geometry` disables). Left-to-right books are assumed:
+odd pages are right-hand (gutter on the left), even pages left-hand.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `content_crosses_trim` | error/warning | Element crosses a trim edge without reaching the bleed edge (error when text crosses: KDP does not allow text to bleed) |
+| `content_too_close_to_trim` | warning | Content inside the safe (top/bottom/outside) margin |
+| `content_in_gutter_margin` | warning | Content inside the gutter (inside) margin |
+| `content_full_bleed_background` | info | Background reaching the bleed edge; exempt from margin findings |
+| `content_geometry_unreadable` | warning | Content stream unparseable; geometry not measured on that page |
+| `content_geometry_resource_limit` | warning | Per-page operator/element budget exhausted; results partial |
+
+KDP rules, verified 2027-01-01 against KDP's official help
+(<https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6> and
+<https://kdp.amazon.com/en_US/help/topic/G201834260/>): bleed objects
+extend 0.125 in past the trim line on the top, bottom and outside
+edges; top/bottom/outside margins are at least 0.25 in without bleed
+and 0.375 in with bleed; the gutter margin is 0.375-0.875 in by page
+count; text must appear within the margins and may not bleed,
+including invisible characters and spaces. For non-KDP profiles the
+default margins (0.375 in safe with bleed, 0.25 in without, 0.375 in
+gutter) are heuristics, labelled `rule_basis: "heuristic"` in the
+report — not provider rules. Custom `safe_margin_in` /
+`gutter_margin_in` profile values are labelled `"custom"`.
+
+Trim resolution: TrimBox when present; otherwise inferred for
+bleed-inclusive KDP interior pages (gutter edge flush, bleed on the
+other three edges; `trim_source: inferred_kdp_bleed`, or
+`inferred_kdp_bleed_assumed` when no `--trim` was given) and for
+generic pages matching trim + bleed on all sides; otherwise the
+CropBox/MediaBox proxy. Elements that cross a bleed edge and reach the
+bleed edge are clean bleed and exempt on that edge. Margin findings
+are warnings because measurement is approximate (see
+[limitations.md](limitations.md)); only text crossing the trim edge
+itself is an error.

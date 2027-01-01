@@ -14,6 +14,18 @@ Sources (official KDP help):
   https://kdp.amazon.com/en_US/help/topic/G202145060
 - Cover Calculator:
   https://kdp.amazon.com/cover-calculator/
+- Fix Paperback and Hardcover Formatting Issues (content outside the
+  margins / extending into the gutter is an error; text may not bleed
+  and must appear within the margins, including invisible characters
+  and spaces; left-to-right pagination: odd numbers on right pages,
+  even numbers on left pages):
+  https://kdp.amazon.com/en_US/help/topic/G201834260/
+
+Content-geometry rules re-verified 2027-01-01 on the two help pages
+above: bleed objects must extend 0.125 in past the trim line on the
+top, bottom, and outside edges; top/bottom/outside margins are at
+least 0.25 in without bleed and 0.375 in with bleed; the inside
+(gutter) margin follows GUTTER_TABLE below.
 Paper thickness factors (inches per page) are the values KDP publishes in
 its paperback cover / submission guidance, cross-checked 2027-01-01.
 """
@@ -23,6 +35,7 @@ from __future__ import annotations
 from typing import Optional
 
 KDP_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6"
+KDP_FIXES_SOURCE_URL = "https://kdp.amazon.com/en_US/help/topic/G201834260/"
 KDP_SOURCE_CHECKED = "2027-01-01"
 
 BLEED_IN = 0.125

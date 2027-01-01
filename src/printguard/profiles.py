@@ -49,6 +49,16 @@ class Profile:
     page_count: Optional[int] = None
     paper: str = "white"
     spine_text: bool = False
+    # Content-geometry check (v0.4.0): measure text/image/path bounding
+    # boxes against trim, safe margin and gutter. On by default only for
+    # kdp-paperback, whose margin rules are documented; other profiles
+    # opt in (CLI --content-geometry) and get heuristic margins unless
+    # safe_margin_in / gutter_margin_in are set explicitly. kdp-cover
+    # stays off: cover geometry (spine, wraparound) is not interior
+    # geometry and its safe-area rules are not encoded.
+    content_geometry: bool = False
+    safe_margin_in: Optional[float] = None
+    gutter_margin_in: Optional[float] = None
 
     def validate(self) -> "Profile":
         if (self.trim_width_in is None) != (self.trim_height_in is None):
@@ -66,6 +76,8 @@ class Profile:
             ("bleed_in", self.bleed_in),
             ("min_image_dpi", self.min_image_dpi),
             ("max_file_size_mb", self.max_file_size_mb),
+            ("safe_margin_in", self.safe_margin_in),
+            ("gutter_margin_in", self.gutter_margin_in),
         ):
             if value is not None and not math.isfinite(value):
                 raise ProfileError(f"{label} must be a finite number")
@@ -73,6 +85,8 @@ class Profile:
             ("trim_width_in", self.trim_width_in),
             ("trim_height_in", self.trim_height_in),
             ("min_image_dpi", self.min_image_dpi),
+            ("safe_margin_in", self.safe_margin_in),
+            ("gutter_margin_in", self.gutter_margin_in),
         ):
             if value is not None and value <= 0:
                 raise ProfileError(f"{label} must be positive")
@@ -93,6 +107,8 @@ class Profile:
             if value is not None and (not isinstance(value, int)
                                       or isinstance(value, bool) or value <= 0):
                 raise ProfileError(f"{label} must be a positive integer or null")
+        if not isinstance(self.content_geometry, bool):
+            raise ProfileError("content_geometry must be true or false")
         from .kdp import PAPER_FACTORS
         if self.paper not in PAPER_FACTORS:
             raise ProfileError(
@@ -134,9 +150,10 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         description=(
             "Amazon KDP paperback interior with bleed (0.125 in on top, "
             "bottom and outside edges), minimum 24 pages, even page "
-            "count, gutter by page count. Rules verified 2027-01-01 "
-            "against KDP help; not a guarantee of acceptance. Set trim "
-            "with --trim."
+            "count, gutter by page count, content-geometry check "
+            "(text/images/paths vs trim, safe margin and gutter). "
+            "Rules verified 2027-01-01 against KDP help; not a "
+            "guarantee of acceptance. Set trim with --trim."
         ),
         bleed_in=0.125,
         min_image_dpi=300.0,
@@ -145,6 +162,7 @@ BUILTIN_PROFILES: dict[str, Profile] = {
         source_checked="2027-01-01",
         min_pages=24,
         require_even_pages=True,
+        content_geometry=True,
     ),
     "kdp-cover": Profile(
         name="kdp-cover",
@@ -185,10 +203,13 @@ _NUMERIC_FIELDS = {
     "bleed_in",
     "min_image_dpi",
     "max_file_size_mb",
+    "safe_margin_in",
+    "gutter_margin_in",
 }
 _BOOL_FIELDS = {
     "require_even_pages",
     "spine_text",
+    "content_geometry",
     "require_bleed_box",
     "require_embedded_fonts",
     "allow_mixed_page_sizes",

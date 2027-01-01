@@ -30,6 +30,11 @@ anywhere, and no account or API key is needed.
 - **Images** — pixel dimensions and *effective* DPI computed from the actual
   placement matrix in the content stream; when placement cannot be modelled,
   DPI is reported as `null`, not fabricated.
+- **Content geometry** — text, image, and path bounding boxes measured
+  against the trim edge, safe margin, and gutter, with per-page distances
+  in mm (on by default for `kdp-paperback`; `--content-geometry` elsewhere).
+  Full-bleed backgrounds are recognised; text crossing trim is an error,
+  margin findings are warnings because text measurement is approximate.
 - **Batch mode** — check many files or a whole folder at once.
 - **Reports** — human-readable text, machine-readable JSON, standalone HTML.
 - **CI-friendly exit codes** — `0` pass, `1` check errors, `2` usage/input error.
@@ -66,7 +71,7 @@ printguard check --profile coloring-book --format html -o report.html book.pdf
 Example output:
 
 ```text
-CreaCrafKit PrintGuard 0.3.0 — profile: coloring-book
+CreaCrafKit PrintGuard 0.4.0 — profile: coloring-book
 Overall: PASS (1 file(s), 0 error(s), 0 warning(s), 0 info)
 
 [PASS] sample.pdf
@@ -84,7 +89,7 @@ Note: generic preflight only; this does not guarantee acceptance by any print pr
 | `interior-bw` | 6 × 9 in | 0 | 300 | Common B&W book interior |
 | `coloring-book` | 8.5 × 11 in | 0.125 in | 300 | Activity/coloring interior |
 | `cover` | set with `--trim` | 0.125 in (required) | 300 | Cover width depends on spine; no fixed trim |
-| `kdp-paperback` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP interior: min 24 pp, even count, gutter by page count |
+| `kdp-paperback` | set with `--trim` | 0.125 in (3 edges) | 300 | KDP interior: min 24 pp, even count, gutter by page count, content geometry on |
 | `kdp-cover` | `--trim` + `--page-count` | 0.125 in | 300 | KDP wraparound cover + spine verification |
 
 Generic presets use common sizes. The `kdp-*` profiles encode Amazon
@@ -108,7 +113,9 @@ printguard profiles   # list built-in profiles
 
 Useful overrides: `--trim 8.5x11` (or `216x279mm`), `--tolerance-in`,
 `--bleed-in`, `--min-dpi`, `--max-file-size-mb`, `--max-pages`,
-`--strict-warnings`.
+`--strict-warnings`, `--content-geometry` / `--no-content-geometry`
+(content vs trim/safe/gutter; heuristic margins outside the KDP
+profile, labelled as such).
 
 Encrypted PDF? Pass the password through an environment variable (never as a
 CLI argument): `PRINTGUARD_PDF_PASSWORD=... printguard check book.pdf`.

@@ -12,6 +12,12 @@ Honesty notes (also in docs/limitations.md):
   operator under a known transformation matrix) is found in a content
   stream. Images that are never placed, or placed through constructs we do
   not model, report ``effective_dpi: null`` rather than a fabricated value.
+- Content geometry (geometry.py) measures text/image/path bounding boxes
+  against trim, safe margin and gutter. Text width is approximate when
+  font widths are unavailable and clipping paths are not modelled, so
+  margin findings are warnings; only text crossing the trim edge is an
+  error. KDP margin numbers are verified rules (see kdp.py); for other
+  profiles the defaults are labelled heuristic.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from . import geometry as geometry_mod
 from .profiles import Profile
 
 POINTS_PER_INCH = 72.0
@@ -498,6 +505,109 @@ def _collect_unplaced_images(resources: Any, page_no: int,
         return
 
 
+
+# --------------------------------------------------------------------------
+# Content geometry (v0.4.0)
+# --------------------------------------------------------------------------
+
+def _geometry_inputs(profile: Profile, page_no: int, page_count: int,
+                     coords: dict, reference: tuple, size_source: str,
+                     eff_w: float, eff_h: float, rotation: int,
+                     user_unit: float, tolerance_pt: float) -> dict:
+    """Resolve trim box, margins and rule basis for geometry measurement.
+
+    Trim resolution order: explicit TrimBox; for KDP interiors a
+    bleed-inclusive page (gutter edge flush, 0.125 in bleed on top,
+    bottom and outside) with trim inferred from the page extent; a
+    generic bleed page matching trim + bleed on all sides; otherwise
+    the CropBox/MediaBox proxy already used for page size.
+    """
+    media = coords["media"]
+    crop = coords["crop"]
+    extent = media
+    if crop is not None:
+        extent = (max(media[0], crop[0]), max(media[1], crop[1]),
+                  min(media[2], crop[2]), min(media[3], crop[3]))
+    trim_box = reference
+    trim_source = size_source
+    bleed_pt = profile.bleed_in * POINTS_PER_INCH / user_unit
+    gutter_side = "left" if page_no % 2 == 1 else "right"
+    outside_side = "right" if gutter_side == "left" else "left"
+
+    if coords["trim"] is None and profile.bleed_in > 0:
+        if profile.provider == "kdp-interior":
+            page_is_trim = (
+                profile.trim_width_in is not None
+                and abs(eff_w - profile.trim_width_in * 72) <= tolerance_pt
+                and abs(eff_h - profile.trim_height_in * 72) <= tolerance_pt)
+            if not page_is_trim:
+                # Display gutter edge -> unrotated edge carrying no bleed.
+                inverse = {v: k for k, v in
+                           geometry_mod._EDGE_MAP[rotation % 360].items()}
+                flush = inverse[gutter_side]
+                x0, y0, x1, y1 = extent
+                if flush != "left":
+                    x0 += bleed_pt
+                if flush != "right":
+                    x1 -= bleed_pt
+                if flush != "bottom":
+                    y0 += bleed_pt
+                if flush != "top":
+                    y1 -= bleed_pt
+                if x1 > x0 and y1 > y0:
+                    trim_box = (x0, y0, x1, y1)
+                    trim_source = ("inferred_kdp_bleed"
+                                   if profile.trim_width_in is not None
+                                   else "inferred_kdp_bleed_assumed")
+        elif profile.trim_width_in is not None:
+            target_w = (profile.trim_width_in + 2 * profile.bleed_in) * 72
+            target_h = (profile.trim_height_in + 2 * profile.bleed_in) * 72
+            if (abs(eff_w - target_w) <= tolerance_pt
+                    and abs(eff_h - target_h) <= tolerance_pt):
+                trim_box = (extent[0] + bleed_pt, extent[1] + bleed_pt,
+                            extent[2] - bleed_pt, extent[3] - bleed_pt)
+                trim_source = "inferred_bleed"
+
+    if profile.provider == "kdp-interior":
+        from .kdp import (KDP_SOURCE_CHECKED, KDP_SOURCE_URL,
+                          gutter_margin_in, outside_margin_in)
+        safe = profile.safe_margin_in
+        if safe is None:
+            safe = outside_margin_in(profile.bleed_in > 0)
+        gutter = profile.gutter_margin_in
+        if gutter is None:
+            gutter = gutter_margin_in(page_count)
+            if gutter is None:
+                # Below KDP's 24-page minimum (already an error) or above
+                # its 828-page table: use the nearest published band so
+                # geometry is still measured, and say so in the report.
+                gutter = 0.375 if page_count < 24 else 0.875
+        basis = ("custom" if profile.safe_margin_in is not None
+                 and profile.gutter_margin_in is not None else "kdp")
+        source_url, source_checked = KDP_SOURCE_URL, KDP_SOURCE_CHECKED
+        bleed_edges = ({"top", "bottom", outside_side}
+                       if profile.bleed_in > 0 else set())
+    else:
+        safe = profile.safe_margin_in
+        if safe is None:
+            safe = 0.375 if profile.bleed_in > 0 else 0.25
+        gutter = profile.gutter_margin_in
+        if gutter is None:
+            gutter = 0.375
+        basis = ("custom" if profile.safe_margin_in is not None
+                 and profile.gutter_margin_in is not None else "heuristic")
+        source_url = source_checked = None
+        bleed_edges = ({"left", "right", "top", "bottom"}
+                       if profile.bleed_in > 0 else set())
+
+    return {
+        "trim_box": trim_box, "trim_source": trim_source,
+        "extent_box": extent, "safe_margin_in": safe,
+        "gutter_margin_in": gutter, "bleed_in": profile.bleed_in,
+        "bleed_edges": bleed_edges, "rule_basis": basis,
+        "source_url": source_url, "source_checked": source_checked,
+    }
+
 # --------------------------------------------------------------------------
 # Main check
 # --------------------------------------------------------------------------
@@ -644,7 +754,11 @@ def check_pdf(path: Path, profile: Profile,
                        f"KDP minimum margins for {report.page_count} pages: "
                        f"inside (gutter) {gutter:g} in, top/bottom/outside "
                        f"{outside_margin_in(profile.bleed_in > 0):g} in. "
-                       "Content position is not measured by this check.",
+                       + ("Content position is measured per page "
+                          "(content_geometry in the JSON report)."
+                          if profile.content_geometry else
+                          "Content position is not measured "
+                          "(enable --content-geometry to measure it)."),
                        details={"gutter_margin_in": gutter,
                                 "outside_margin_in": outside_margin_in(profile.bleed_in > 0),
                                 "source_url": profile.source_url,
@@ -655,6 +769,7 @@ def check_pdf(path: Path, profile: Profile,
     fonts: dict[Any, dict[str, Any]] = {}
     budget: dict[str, Any] = {"operations": 0, "forms": 0, "images": 0,
                               "exceeded": False}
+    full_bleed_pages: list[int] = []
 
     for index, page in enumerate(pages):
         page_no = index + 1
@@ -833,6 +948,29 @@ def check_pdf(path: Path, profile: Profile,
         _collect_unplaced_images(resources, page_no, set(placed_objects),
                                  placed, set(), budget=budget)
         report.images.extend(placed)
+
+        if profile.content_geometry:
+            inputs = _geometry_inputs(
+                profile, page_no, report.page_count or len(pages), coords,
+                reference, size_source, eff_w, eff_h, rotation, user_unit,
+                tolerance_pt)
+            detail, geometry_issues = geometry_mod.analyze_page_geometry(
+                page, resources, page_no, rotation=rotation,
+                user_unit=user_unit, **inputs)
+            report.pages[-1]["content_geometry"] = detail
+            if detail["full_bleed_background"]:
+                full_bleed_pages.append(page_no)
+            for code, severity, message, details in geometry_issues:
+                report.add(code, severity, message, page=page_no,
+                           details=details)
+
+    if full_bleed_pages:
+        report.add(
+            "content_full_bleed_background", "info",
+            "Full-bleed background reaching the bleed edge on "
+            f"{len(full_bleed_pages)} page(s); treated as intended and "
+            "exempt from safe-margin findings.",
+            details={"pages": full_bleed_pages})
 
     if budget["exceeded"]:
         report.add(
