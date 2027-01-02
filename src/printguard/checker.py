@@ -1003,7 +1003,20 @@ def check_pdf(path: Path, profile: Profile,
                        + ("CropBox." if crop is not None else "MediaBox."),
                        page=page_no)
 
-        if profile.trim_width_in is not None and profile.trim_height_in is not None:
+        # KDP full-cover mode: profile trim is the single-book trim, while
+        # the PDF page is the whole wraparound cover including bleed.
+        # Comparing that page with the book trim (or measuring bleed from
+        # the page extent itself) fails every correct cover, so the
+        # generic trim/bleed checks below are skipped and the expected
+        # full-cover size comparison after the page loop governs instead.
+        kdp_full_cover = (profile.provider == "kdp-cover"
+                          and profile.trim_width_in is not None
+                          and profile.trim_height_in is not None
+                          and profile.page_count is not None)
+
+        if (not kdp_full_cover
+                and profile.trim_width_in is not None
+                and profile.trim_height_in is not None):
             target_w = profile.trim_width_in * POINTS_PER_INCH
             target_h = profile.trim_height_in * POINTS_PER_INCH
             bleed_page = False
@@ -1038,7 +1051,7 @@ def check_pdf(path: Path, profile: Profile,
                              "tolerance_in": profile.tolerance_in},
                 )
 
-        if profile.bleed_in > 0:
+        if profile.bleed_in > 0 and not kdp_full_cover:
             bleed = coords["bleed"]
             if bleed is None:
                 severity = "error" if profile.require_bleed_box else "warning"
@@ -1346,6 +1359,15 @@ def check_pdf(path: Path, profile: Profile,
 
     if profile.provider == "kdp-cover":
         from .kdp import SPINE_TEXT_MIN_PAGES, full_cover_size_in
+        if report.page_count != 1:
+            report.add("cover_not_single_page", "error",
+                       f"Cover file has {report.page_count} pages; "
+                       "the cover (back, spine, front) must be a "
+                       "single PDF page.",
+                       details={"page_count": report.page_count,
+                                "source_url": profile.source_url,
+                                "source_checked":
+                                    profile.source_checked})
         if profile.trim_width_in is None or profile.page_count is None:
             report.add("kdp_cover_inputs_missing", "warning",
                        "KDP cover size cannot be verified without trim "

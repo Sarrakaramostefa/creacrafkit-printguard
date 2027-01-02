@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- A correct KDP paperback full cover no longer fails the generic trim/bleed checks: with `--profile kdp-cover --trim ... --page-count ...` the whole wraparound page is compared with the expected full-cover size instead of the single-book trim, and a multi-page cover file now reports `cover_not_single_page`. Found by independent audit on 2027-01-02.
+
 ### Security
 - Require patched Pillow 13.x for visual/coloring extras, refuse unsupported Pillow versions before rendering, and document the upstream advisories without claiming their exploitability through PrintGuard. Add regression tests and update the license reference.
 
