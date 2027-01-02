@@ -29,6 +29,11 @@ def _supported_pillow_version(version_string):
     return bool(re.fullmatch(r"13\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?", version_string))
 
 
+def _supported_pdfium_version(version_string):
+    match = re.fullmatch(r"5\.([0-9]+)\.([0-9]+)(?:\.post[0-9]+)?", version_string)
+    return bool(match and tuple(map(int, match.groups())) >= (16, 1))
+
+
 def validate_config(config):
     for key, low, high in (
         ("dpi", 36, 300), ("max_pages", 1, 2000),
@@ -73,47 +78,42 @@ def _fail(result, code, message, page=None):
     return result
 
 
-def _metrics(image):
-    """Measure a rendered RGB image; distinguish white from colored marks.
+METRIC_STRIP_PIXELS = 262_144
 
-    Thresholds are intentionally fixed and exposed in the documentation.
-    The result is not CMYK ink coverage, stroke width, or image DPI.
+def _metrics(image):
+    """Measure RGB raster marks in row-major strips, preserving exact hashes.
+
+    The strip budget bounds ordinary intermediate allocations, not the
+    original renderer bitmap, a very wide single row, or parser memory.
     """
     from PIL import ImageChops
 
-    count = image.width * image.height
+    width, height = image.size
+    count = width * height
     if count < 1:
         raise ValueError("empty raster")
-    gray = image.convert("L")
-    channels = image.split()
-    temps = []
-    try:
-        hist = gray.histogram()
-        dark = sum(hist[:128]) / count
-        minimum = ImageChops.darker(channels[0], channels[1])
-        temps.append(minimum)
-        minimum2 = ImageChops.darker(minimum, channels[2])
-        temps.append(minimum2)
-        nonwhite = sum(minimum2.histogram()[:245]) / count
-        maximum = ImageChops.lighter(channels[0], channels[1])
-        temps.append(maximum)
-        maximum2 = ImageChops.lighter(maximum, channels[2])
-        temps.append(maximum2)
-        spread = ImageChops.difference(maximum2, minimum2)
-        temps.append(spread)
-        color = sum(spread.histogram()[13:]) / count
-        digest = hashlib.sha256(
-            f"{image.width}x{image.height}:RGB:".encode("ascii"))
-        digest.update(image.tobytes())
-        return {"width_px": image.width, "height_px": image.height,
-                "nonwhite_fraction": round(nonwhite, 6),
-                "dark_fraction": round(dark, 6),
-                "color_fraction": round(color, 6),
-                "blank_candidate": nonwhite <= BLANK_THRESHOLD,
-                "raster_sha256": digest.hexdigest()}
-    finally:
-        for obj in [gray, *channels, *temps]:
-            obj.close()
+    if image.mode != "RGB":
+        raise ValueError("RGB raster required")
+    dark = nonwhite = color = 0
+    digest = hashlib.sha256(f"{width}x{height}:RGB:".encode("ascii"))
+    rows = max(1, METRIC_STRIP_PIXELS // width)
+    for top in range(0, height, rows):
+        with image.crop((0, top, width, min(top + rows, height))) as tile:
+            digest.update(tile.tobytes())
+            with tile.convert("L") as gray:
+                dark += sum(gray.histogram()[:128])
+            r, g, b = tile.split()
+            with r, g, b, ImageChops.darker(r, g) as low, ImageChops.lighter(r, g) as high:
+                with ImageChops.darker(low, b) as minimum, ImageChops.lighter(high, b) as maximum:
+                    nonwhite += sum(minimum.histogram()[:245])
+                    with ImageChops.difference(maximum, minimum) as spread:
+                        color += sum(spread.histogram()[13:])
+    return {"width_px": width, "height_px": height,
+            "nonwhite_fraction": round(nonwhite / count, 6),
+            "dark_fraction": round(dark / count, 6),
+            "color_fraction": round(color / count, 6),
+            "blank_candidate": nonwhite / count <= BLANK_THRESHOLD,
+            "raster_sha256": digest.hexdigest()}
 
 
 def scan_visual(path, config):
@@ -134,9 +134,13 @@ def scan_visual(path, config):
         if not _supported_pillow_version(pillow_version):
             return _fail(result, "visual_pillow_version_unsupported",
                          "Use a tested, patched Pillow 13.x release (install the visual/coloring extra).")
+        pdfium_version = version("pypdfium2")
+        if not _supported_pdfium_version(pdfium_version):
+            return _fail(result, "visual_pdfium_version_unsupported",
+                         "Use pypdfium2 >=5.16.1,<6 (install the visual/coloring extra).")
         import pypdfium2 as pdfium
         from PIL import Image  # ensure the optional adapter is available
-        result["renderer"] = {"pypdfium2": version("pypdfium2"),
+        result["renderer"] = {"pypdfium2": pdfium_version,
                               "Pillow": pillow_version}
     except ImportError:
         return _fail(result, "visual_dependencies_missing",
