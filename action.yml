@@ -87,7 +87,7 @@ runs:
         PG_REPORT_PATH: ${{ inputs.report-path }}
         PG_UPLOAD: ${{ inputs.upload-artifact }}
       run: |
-        set -u
+        set -e
         refuse() {
           echo "::error::PrintGuard action: invalid inputs or no fresh report."
           echo "exit-code=2" >> "$GITHUB_OUTPUT"
@@ -95,7 +95,10 @@ runs:
           exit 2
         }
         # Do not write output control records containing embedded newlines.
-        if [[ -z "$PG_REPORT_PATH" || "$PG_REPORT_PATH" == *
+        if [[ -z "$PG_REPORT_PATH" || "$PG_REPORT_PATH" == *$'\n'* || "$PG_REPORT_PATH" == *$'\r'* || -e "$PG_REPORT_PATH" || -L "$PG_REPORT_PATH" ]]; then
+          refuse
+        fi
+        args=(check --profile "$PG_PROFILE")
         if [ -n "$PG_TRIM" ]; then
           args+=(--trim "$PG_TRIM")
         fi
@@ -104,7 +107,7 @@ runs:
           read -r -a extra <<< "$PG_EXTRA_ARGS"
           for arg in "${extra[@]}"; do
             case "$arg" in
-              --|--f|--fi|--fix*|--o*|-o*|--format*) refuse ;;
+              --|--f|--fi|--fix*|--fo*|--o*|-o*) refuse ;;
             esac
           done
           args+=("${extra[@]}")
@@ -153,97 +156,4 @@ runs:
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ steps.check.outputs.artifact-path }}
-        if-no-files-found: warn
-\n'* || "$PG_REPORT_PATH" == *
-        if [ -n "$PG_TRIM" ]; then
-          args+=(--trim "$PG_TRIM")
-        fi
-        if [ -n "$PG_EXTRA_ARGS" ]; then
-          # Intentional word splitting: extra-args is a simple flag list.
-          read -r -a extra <<< "$PG_EXTRA_ARGS"
-          args+=("${extra[@]}")
-        fi
-        file_args=()
-        while IFS= read -r line; do
-          # Trim surrounding whitespace; skip blank lines.
-          line="${line#"${line%%[![:space:]]*}"}"
-          line="${line%"${line##*[![:space:]]}"}"
-          if [ -n "$line" ]; then
-            file_args+=("$line")
-          fi
-        done <<< "$PG_FILES"
-        if [ "${#file_args[@]}" -eq 0 ]; then
-          echo "::error::PrintGuard action: 'files' input contained no paths."
-          echo "exit-code=2" >> "$GITHUB_OUTPUT"
-          echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
-          exit 2
-        fi
-        set +e
-        printguard "${args[@]}" -- "${file_args[@]}"
-        code=$?
-        set -e
-        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
-        if [ -f "$PG_REPORT_PATH" ]; then
-          echo "----- PrintGuard report ($PG_REPORT_PATH) -----"
-          cat "$PG_REPORT_PATH"
-        fi
-        # Fail the step (and job) on check errors so this works as a
-        # CI gate; the artifact step below still runs via always().
-        exit "$code"
-
-    - name: Upload PrintGuard report
-      if: ${{ always() && inputs.upload-artifact == 'true' }}
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ inputs.artifact-name }}
-        path: ${{ inputs.report-path }}
-        if-no-files-found: warn
-\r'* || -e "$PG_REPORT_PATH" || -L "$PG_REPORT_PATH" ]]; then
-          refuse
-        fi
-        args=(check --profile "$PG_PROFILE")
-        if [ -n "$PG_TRIM" ]; then
-          args+=(--trim "$PG_TRIM")
-        fi
-        if [ -n "$PG_EXTRA_ARGS" ]; then
-          # Intentional word splitting: extra-args is a simple flag list.
-          read -r -a extra <<< "$PG_EXTRA_ARGS"
-          args+=("${extra[@]}")
-        fi
-        file_args=()
-        while IFS= read -r line; do
-          # Trim surrounding whitespace; skip blank lines.
-          line="${line#"${line%%[![:space:]]*}"}"
-          line="${line%"${line##*[![:space:]]}"}"
-          if [ -n "$line" ]; then
-            file_args+=("$line")
-          fi
-        done <<< "$PG_FILES"
-        if [ "${#file_args[@]}" -eq 0 ]; then
-          echo "::error::PrintGuard action: 'files' input contained no paths."
-          echo "exit-code=2" >> "$GITHUB_OUTPUT"
-          echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
-          exit 2
-        fi
-        set +e
-        printguard "${args[@]}" -- "${file_args[@]}"
-        code=$?
-        set -e
-        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        echo "report-path=$PG_REPORT_PATH" >> "$GITHUB_OUTPUT"
-        if [ -f "$PG_REPORT_PATH" ]; then
-          echo "----- PrintGuard report ($PG_REPORT_PATH) -----"
-          cat "$PG_REPORT_PATH"
-        fi
-        # Fail the step (and job) on check errors so this works as a
-        # CI gate; the artifact step below still runs via always().
-        exit "$code"
-
-    - name: Upload PrintGuard report
-      if: ${{ always() && inputs.upload-artifact == 'true' }}
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ inputs.artifact-name }}
-        path: ${{ inputs.report-path }}
         if-no-files-found: warn

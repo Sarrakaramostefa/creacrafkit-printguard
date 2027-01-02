@@ -55,3 +55,33 @@ def test_refuse_fix_mode_and_newline_path(tmp_path):
     r, out = run_check(tmp_path, str(report)+"\ninjected=1", pdf)
     assert r.returncode == 2
     assert "injected=1" not in out
+
+
+def test_action_shell_syntax():
+    if sys.platform == "win32" or not shutil.which("bash"):
+        pytest.skip("Bash syntax check tested on Unix")
+    text = (Path(__file__).resolve().parents[1] / "action.yml").read_text(encoding="utf-8")
+    script = text.split("    - name: Run PrintGuard check", 1)[1].split("      run: |\n", 1)[1].split("\n    - name:", 1)[0]
+    checked = subprocess.run(["bash", "-n"], input="\n".join(line[8:] for line in script.splitlines()),
+                             text=True, capture_output=True, timeout=10)
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_no_upload_without_opt_in(tmp_path):
+    pdf = make_pdf(tmp_path / "sample.pdf", [{}])
+    report = tmp_path / "report.json"
+    r, out = run_check(tmp_path, report, pdf)
+    assert r.returncode == 0, r.stderr
+    assert report.is_file()
+    assert "artifact-path=" not in out
+
+
+@pytest.mark.parametrize("extra", ["--over", "--fi", "-oother.json", "--fo html", "--output=other.json"])
+def test_refuse_output_and_fix_controls(tmp_path, extra):
+    pdf = make_pdf(tmp_path / "sample.pdf", [{}])
+    report = tmp_path / "report.json"
+    r, out = run_check(tmp_path, report, pdf, extra=extra, upload="true")
+    assert r.returncode == 2
+    assert "syntax error" not in r.stderr
+    assert not report.exists()
+    assert "artifact-path=" not in out
