@@ -98,6 +98,48 @@ def test_kdp_cover_size_and_spine_text(tmp_path: Path):
     assert "kdp_cover_size_mismatch" in codes(report)
 
 
+def test_kdp_cover_correct_cover_has_no_error_or_warning(tmp_path: Path):
+    # Regression (independent audit 2027-01-02, P1-1): a correct full
+    # wraparound cover was failed by the generic trim/bleed checks, which
+    # compared the whole cover page against the single-book trim.
+    good = make_pdf(tmp_path / "cover.pdf",
+                    pages=[{"width_in": 17.4752, "height_in": 11.25,
+                            "bleed_box": True}])
+    profile = load_profile("kdp-cover")
+    profile.trim_width_in, profile.trim_height_in = 8.5, 11.0
+    profile.page_count, profile.paper = 100, "white"
+    report = check_pdf(good, profile)
+    assert "trim_size_mismatch" not in codes(report)
+    assert "insufficient_bleed" not in codes(report)
+    assert "missing_bleedbox" not in codes(report)
+    assert [i for i in report.issues if i.severity in ("error", "warning")] == []
+    assert report.status == "pass"
+
+
+def test_kdp_cover_wrong_size_still_errors(tmp_path: Path):
+    wrong = make_pdf(tmp_path / "cover.pdf",
+                     pages=[{"width_in": 17.0, "height_in": 11.25,
+                             "bleed_box": True}])
+    profile = load_profile("kdp-cover")
+    profile.trim_width_in, profile.trim_height_in = 8.5, 11.0
+    profile.page_count, profile.paper = 100, "white"
+    report = check_pdf(wrong, profile)
+    assert "kdp_cover_size_mismatch" in codes(report)
+    assert report.status == "fail"
+
+
+def test_kdp_cover_must_be_single_page(tmp_path: Path):
+    two = make_pdf(tmp_path / "cover.pdf",
+                   pages=[{"width_in": 17.4752, "height_in": 11.25,
+                           "bleed_box": True}] * 2)
+    profile = load_profile("kdp-cover")
+    profile.trim_width_in, profile.trim_height_in = 8.5, 11.0
+    profile.page_count, profile.paper = 100, "white"
+    report = check_pdf(two, profile)
+    assert "cover_not_single_page" in codes(report)
+    assert report.status == "fail"
+
+
 def test_spine_cli(capsys):
     assert main(["spine", "--pages", "300", "--paper", "cream",
                  "--trim", "6x9"]) == 0
