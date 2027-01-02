@@ -59,3 +59,10 @@ untrusted PDFs. No document or rendered image is sent to a service.
   lists 7.5.0 as patched; the latest published version checked was 7.4.2.
   Older search excerpts conflict with the direct advisory. Do not claim
   remediation until the published fixed version is available and tested.
+
+Rechecked 2027-01-02: the direct advisory still lists 7.5.0 as patched,
+while PyPI still lists 7.4.2 as the latest release. OSV also describes
+[CVE-2026-156183](https://osv.dev/vulnerability/CVE-2026-156183) affecting
+pypdf through 7.4.2. Keep this risk open. Raster memory improvements do not
+mitigate the structural parser vulnerability. Do not process untrusted
+PDFs without operating-system isolation and resource limits.

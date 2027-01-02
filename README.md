@@ -1,6 +1,6 @@
 # CreaCrafKit PrintGuard
 
-[العربية](README.ar.md) · English
+[العربية](README.ar.md) · [Français — guide rapide](docs/quickstart.fr.md) · English
 
 [![PyPI](https://img.shields.io/pypi/v/creacrafkit-printguard)](https://pypi.org/project/creacrafkit-printguard/)
 [![Python](https://img.shields.io/pypi/pyversions/creacrafkit-printguard)](https://pypi.org/project/creacrafkit-printguard/)

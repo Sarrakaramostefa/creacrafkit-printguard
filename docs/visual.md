@@ -22,8 +22,9 @@ through pypdfium2 and Pillow, locally; no uploads, APIs or paid services.
   by more than 12. Coloring mode warns above 0.1%; antialiasing and renderer
   color management can affect results.
 - Exact nonblank rendered-page duplicates: same dimensions and RGB bytes
-  hashed with SHA-256. Blank pages are excluded. Near duplicates, semantic
-  illustration similarity and copied designs are NOT determined.
+  hashed with SHA-256. Blank pages are excluded. Optional aligned thumbnail
+  similarity candidates are described below; semantic similarity and copied
+  designs are NOT determined.
 - Optional single-sided art/blank parity begins at the user-selected page.
   Front matter is excluded from this parity check.
 
@@ -41,7 +42,11 @@ DPI 36-300 (default 144); up to 250 pages by default (maximum 2000);
 limit; default 120-second wall-clock timeout (maximum 600). A separate
 process isolates renderer crashes and hangs from the CLI. It is **not** a
 security sandbox or a hard memory limit; PDFium may allocate memory while
-parsing before pixel limits are applied. Use trusted input or OS isolation.
+parsing before pixel limits are applied. Raster statistics and SHA-256 are
+computed in row-major strips (normally at most 262,144 pixels per strip),
+without full-page intermediate channels. The original bitmap and unusually
+wide single rows are not bounded by this strip size. This is a memory
+optimization, not a hard memory cap. Use trusted input or OS isolation.
 
 Exit 0 means scan complete (warnings allowed); 1 means strict warnings;
 2 means invalid input, unavailable renderer or incomplete scan. JSON includes
@@ -66,8 +71,8 @@ Install `.[coloring]` from the source checkout and run `printguard visual book.p
 
 The visual/coloring extras require Pillow 13.x (Python 3.11+), starting at
 13.0.0, and pypdfium2 5.16.1 or later within major version 5. The worker
-refuses older or untested Pillow major versions before importing the image
-library or opening a PDF. See GHSA-v9pv-5gc8-w2m6 and CVE-2026-112403 for
+refuses unsupported Pillow or pypdfium2 versions, including pre-releases,
+before importing the renderer or opening a PDF. See GHSA-v9pv-5gc8-w2m6 and CVE-2026-112403 for
 upstream fixes; these do not establish exploitability through PrintGuard.
 The base structural parser retains legacy runtime compatibility, with
 known limitations documented in SECURITY.md. This is not a sandbox.
