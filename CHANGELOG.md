@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Safety
+- Protect existing reports by default and use atomic no-clobber publication for new reports and fixed copies; recheck source hash and protected paths. Explicit replacements replace directory entries rather than truncating old files. Unsupported hard-link filesystems fail safely.
+- Prevent the composite action from logging or uploading stale files after failed checks; only a fresh verified JSON report is eligible for optional artifact upload.
+
 ### Security
 - Require patched Pillow 13.x for visual/coloring extras, refuse unsupported Pillow versions before rendering, and document the upstream advisories without claiming their exploitability through PrintGuard. Add regression tests and update the license reference.
 

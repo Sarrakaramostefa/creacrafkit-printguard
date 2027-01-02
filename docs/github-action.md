@@ -62,7 +62,7 @@ print provider will accept the file.
 | `extra-args` | no | — | Extra `printguard check` flags, space-separated, e.g. `--strict-warnings --min-dpi 300`. Simple flags/values only; quoted values containing spaces are not supported. |
 | `python-version` | no | `3.12` | Python for the runner (3.9+; 3.10+ recommended, see the pypdf floor note in `pyproject.toml`). |
 | `report-path` | no | `printguard-report.json` | Where the JSON report is written, relative to the workspace. |
-| `upload-artifact` | no | `false` | `true` uploads the JSON report as a workflow artifact (runs even when the check fails). |
+| `upload-artifact` | no | `false` | `true` uploads the JSON report as a workflow artifact (only when a fresh valid JSON report exists; includes exit 1 findings, excludes exit 2). |
 | `artifact-name` | no | `printguard-report` | Artifact name for the uploaded report. |
 
 One profile/trim applies to every file in a single step. For an
@@ -98,3 +98,14 @@ that should run even on failure need `if: always()` (or
 - Pin third-party actions (`actions/checkout`,
   `actions/setup-python`, `actions/upload-artifact`) and PrintGuard
   itself to tags or full commit SHAs according to your policy.
+
+
+### Report safety
+
+Choose a new report path for each check. Existing paths are refused, even
+if they are old reports. The action reserves output and format controls;
+fix and overwrite options are not supported in `extra-args`. Reports are
+not printed into workflow logs. Opt-in artifact uploads stage only a fresh
+validated JSON report under a generated path; an exit-2 failure does not
+upload or expose a previous file. As always, use trusted runner directories
+and review diagnostic content before enabling uploads.

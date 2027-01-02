@@ -17,7 +17,11 @@ PDF files (extension match is case-insensitive; add `--recursive` for
 subfolders — symlinked subdirectories are not followed). The same file
 passed twice is checked once. The report output file must not be one of
 the input files or the profile file; PrintGuard refuses to overwrite
-them. You can also run the tool as `python -m printguard ...`.
+them. Existing report paths are refused by default; use `--overwrite-report`
+only when you intend to replace a report. New outputs use atomic hard-link
+publication and fail safely on filesystems without hard-link support.
+Explicit replacements replace the directory entry rather than truncating
+the old file. Use a trusted output directory. You can also run the tool as `python -m printguard ...`.
 
 ## Options
 
@@ -32,7 +36,8 @@ them. You can also run the tool as `python -m printguard ...`.
 | `--max-pages N` | Maximum pages inspected per file (profile value; built-ins use `2000`) |
 | `--recursive` | Scan directories recursively |
 | `--format text\|json\|html` | Report format (default `text`) |
-| `--output FILE` / `-o` | Write report to a file instead of stdout |
+| `--output FILE` / `-o` | Write a new report file instead of stdout |
+| `--overwrite-report` | Explicitly replace an existing report (not inputs/profile; check only) |
 | `--strict-warnings` | Exit `1` on warnings, not only errors |
 | `--content-geometry` / `--no-content-geometry` | Measure content vs trim/safe/gutter (default on for `kdp-paperback`, `kdp-hardcover`, `ingramspark`) |
 | `--crop-marks` / `--no-crop-marks` | Detect crop/trim marks and the trim + 0.5 in export pattern (default on for `kdp-paperback`, `coloring-book`) |

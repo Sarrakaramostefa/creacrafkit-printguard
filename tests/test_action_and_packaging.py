@@ -164,3 +164,14 @@ def test_visual_dependency_security_floor():
     text = _read("pyproject.toml")
     assert text.count("Pillow>=13.0.0,<14") == 2
     assert "Pillow>=12" not in text
+
+
+def test_action_never_logs_or_uploads_stale_report():
+    text = _read("action.yml")
+    assert 'cat "$PG_REPORT_PATH"' not in text
+    assert '-e "$PG_REPORT_PATH" || -L "$PG_REPORT_PATH"' in text
+    assert 'steps.check.outputs.artifact-path' in text
+    assert 'path: ${{ steps.check.outputs.artifact-path }}' in text
+    assert 'path: ${{ inputs.report-path }}' not in text
+    assert 'cp -- "$PG_REPORT_PATH" "$stage/report.json"' in text
+    assert 'args+=(--format json --output "$PG_REPORT_PATH")' in text
